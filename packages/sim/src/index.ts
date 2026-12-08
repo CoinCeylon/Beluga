@@ -7,6 +7,7 @@ import {
 } from "@beluga/core";
 import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
 import { positionAt, VOYAGE_DAYS } from "@beluga/core";
+import { parseHwNodes, readTemp } from "./sensors.ts";
 
 const CONTAINER = process.env.CONTAINER_ID ?? "MSKU1234567";
 const BASE = (process.env.INGEST_URL ?? "http://localhost:3000/api/ingest").replace(/\/api\/ingest$/, "");
@@ -37,6 +38,8 @@ const buffer: { readings: Reading[]; attestations: Attestation[] } = existsSync(
 const saveOutbox = () => writeFileSync(outboxFile, JSON.stringify(buffer));
 const logFile = join(DATA, `log-${CONTAINER}.jsonl`); // local append-only copy, like the Pi's SQLite
 const box = new Container();
+const hw = parseHwNodes();
+for (const [n, src] of Object.entries(hw)) console.log(`node ${n}: real sensor (${src.kind === "file" ? src.path : src.id ?? "first DS18B20"})`);
 let control: Control = { ...DEFAULT_CONTROL };
 
 let mqtt: { publish: (t: string, m: string, o?: object) => void } | null = null;
@@ -65,6 +68,7 @@ async function pollControl() {
 // End of voyage: each node recomputes the summary from its own log and signs it only if it matches.
 const signedSummaries = new Set<string>();
 const warned = new Set<string>();
+const warnOnce = (key: string, msg: string) => { if (!warned.has(key)) console.error(msg); warned.add(key); };
 async function signSummaryIfAsked() {
   try {
     const res = await fetch(`${BASE}/api/summary?container=${CONTAINER}`);
@@ -121,8 +125,17 @@ async function tick() {
   const fresh: Reading[] = [];
   for (const node of NODE_IDS) {
     if (node === "C" && control.fault === "dead") continue;
+    const sensed = box.sense(node, control);
+    const src = hw[node];
+    if (src) {
+      // Real probe: its temperature replaces the simulated one. No reading, no signature: the node goes silent.
+      const t = readTemp(src);
+      if (t === undefined) { warnOnce(`hw-${node}`, `node ${node}: sensor not readable, skipping`); continue; }
+      sensed.t_air_c = Math.round(t * 100) / 100;
+      sensed.t_probe_c = sensed.t_air_c;
+    }
     const r = signReading(
-      { v: 1, container: CONTAINER, node, seq: state.seq, ts, ...box.sense(node, control), door, lat: round4(pos.lat), lon: round4(pos.lon), prev: state.prev[node] },
+      { v: 1, container: CONTAINER, node, seq: state.seq, ts, ...sensed, door, lat: round4(pos.lat), lon: round4(pos.lon), prev: state.prev[node] },
       keys[node],
     );
     state.prev[node] = readingHash(r);

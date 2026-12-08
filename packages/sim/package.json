@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "description": "Simulates the three signed in-container nodes of one reefer container.",
   "scripts": {
-    "start": "node --experimental-strip-types --no-warnings src/index.ts"
+    "start": "node --experimental-strip-types --no-warnings src/index.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts"
   },
   "dependencies": {
     "@beluga/core": "workspace:*",
