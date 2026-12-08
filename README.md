@@ -19,7 +19,7 @@ Built for UniHack 2026 (CoinCeylon). Testnet only.
 | Preprod transactions (lock, settle, reclaim, handover anchors) via Mesh + Koios | Written, testing on Preprod |
 | 3D reefer view, offline route map, dynamic QR with a public check page | Working |
 | Shelf-life forecast (time-temperature tolerance model) | Working |
-| Midnight compliance proof | Planned |
+| Midnight compliance proof: contract compiles, circuit tests pass locally | Working (not deployed) |
 
 ## How it works
 

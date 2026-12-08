@@ -1,0 +1,14 @@
+{
+  "name": "@beluga/midnight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "compile": "compact compile src/beluga.compact src/managed/beluga",
+    "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.22.0"
+  }
+}

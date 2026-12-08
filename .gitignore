@@ -15,3 +15,4 @@ contracts/aiken/**/artifacts/
 apps/web/AGENTS.md
 apps/web/CLAUDE.md
 packages/*/data/
+contracts/midnight/src/managed/*/keys/

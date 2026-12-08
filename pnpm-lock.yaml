@@ -90,6 +90,12 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  contracts/midnight:
+    dependencies:
+      '@midnight-ntwrk/compact-runtime':
+        specifier: 0.22.0
+        version: 0.22.0
+
   packages/chain:
     dependencies:
       '@beluga/core':
@@ -456,6 +462,12 @@ packages:
   '@meshsdk/wallet@2.0.1':
     resolution: {integrity: sha512-XzK4xdvvUH7ZYiXIR2jAWxfRHrlgebhppHfIHywmlIGB0gbtr9M7xQUtQ5hNoasYBFv8jZcA8y52gSp9MYTq1w==}
 
+  '@midnight-ntwrk/compact-runtime@0.22.0':
+    resolution: {integrity: sha512-U8Sz0pPIAwzvslgYRp/u5oBemtsE1yp4YZVr0onIqKRFp9EuBD6CkTFmzf5JtFK7f8yM94pKRkuL3/kCx6NRDg==}
+
+  '@midnightntwrk/onchain-runtime-v4@4.0.2':
+    resolution: {integrity: sha512-Y5IcEZjr3LvQbQSGaiZsaVjGtHSLWS5rF9HsYZnjKDmbPxmW3XzjvHrHOkKxVKLmNohb8NPUrFTx1USwsE7jWw==}
+
   '@monogrid/gainmap-js@3.7.4':
     resolution: {integrity: sha512-amEI/GnQq82VMienU1UQIz/gBGL3Y+F4Z1lVrSI8F0OsVOPw20TLc2aNh3gFC9RQmcsvGQl+lNfb5r/EBeIVrA==}
     peerDependencies:
@@ -585,6 +597,10 @@ packages:
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
+
+  '@noble/curves@2.5.0':
+    resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
+    engines: {node: '>= 20.19.0'}
 
   '@noble/ed25519@3.2.0':
     resolution: {integrity: sha512-criDgRlnUA09hchYrTy/JUWPIEap5rZxQe6wDWzRx51oWWpDRcUpuNzlgPxDJaOK6AsW9c0wKcj3rKRv6t+bPQ==}
@@ -816,6 +832,9 @@ packages:
 
   '@types/node@22.20.7':
     resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
+
+  '@types/object-inspect@1.13.0':
+    resolution: {integrity: sha512-lwGTVESDDV+XsQ1pH4UifpJ1f7OtXzQ6QBOX2Afq2bM/T3oOt8hF6exJMjjIjtEWeAN2YAo25J7HxWh97CCz9w==}
 
   '@types/offscreencanvas@2019.7.3':
     resolution: {integrity: sha512-ieXiYmgSRXUDeOntE1InxjWyvEelZGP63M+cGuquuRLuIKKT1osnkXjxev9B7d1nXSug5vpunx+gNlbVxMlC9A==}
@@ -1508,6 +1527,10 @@ packages:
   nofilter@3.1.0:
     resolution: {integrity: sha512-l2NNj07e9afPnhAhvgVrCD/oy2Ai1yfLpuo3EpiO1jFTsB4sFz6oIfAfSZyQzVpkZQ9xS8ZS5g1jCBgq4Hwo0g==}
     engines: {node: '>=12.19'}
+
+  object-inspect@1.14.0:
+    resolution: {integrity: sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ==}
+    engines: {node: '>= 0.4'}
 
   p-limit@2.3.0:
     resolution: {integrity: sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w==}
@@ -2450,6 +2473,16 @@ snapshots:
       - '@harmoniclabs/crypto'
       - react-native-b4a
 
+  '@midnight-ntwrk/compact-runtime@0.22.0':
+    dependencies:
+      '@midnightntwrk/onchain-runtime-v4': 4.0.2
+      '@noble/curves': 2.5.0
+      '@noble/hashes': 2.5.0
+      '@types/object-inspect': 1.13.0
+      object-inspect: 1.14.0
+
+  '@midnightntwrk/onchain-runtime-v4@4.0.2': {}
+
   '@monogrid/gainmap-js@3.7.4(three@0.187.0)':
     dependencies:
       promise-worker-transferable: 1.0.4
@@ -2557,6 +2590,10 @@ snapshots:
 
   '@next/swc-win32-x64-msvc@16.5.1':
     optional: true
+
+  '@noble/curves@2.5.0':
+    dependencies:
+      '@noble/hashes': 2.5.0
 
   '@noble/ed25519@3.2.0': {}
 
@@ -2843,6 +2880,8 @@ snapshots:
   '@types/node@22.20.7':
     dependencies:
       undici-types: 6.21.0
+
+  '@types/object-inspect@1.13.0': {}
 
   '@types/offscreencanvas@2019.7.3': {}
 
@@ -3553,6 +3592,8 @@ snapshots:
       - babel-plugin-macros
 
   nofilter@3.1.0: {}
+
+  object-inspect@1.14.0: {}
 
   p-limit@2.3.0:
     dependencies:

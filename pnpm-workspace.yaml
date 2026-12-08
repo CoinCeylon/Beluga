@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "contracts/midnight"
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
