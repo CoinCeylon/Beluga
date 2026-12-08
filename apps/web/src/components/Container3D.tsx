@@ -1,5 +1,5 @@
 "use client";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, RoundedBox } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import { BoxGeometry, CanvasTexture, SRGBColorSpace, type Mesh } from "three";
@@ -54,7 +54,7 @@ function Label({ text, alert }: { text: string; alert: boolean }) {
   useEffect(() => () => texture.dispose(), [texture]);
 
   return (
-    <sprite position={[0, 0.34, 0]} scale={[0.8, 0.2, 1]}>
+    <sprite position={[0, 0.34, 0]} scale={[1, 0.25, 1]}>
       <spriteMaterial map={texture} transparent depthTest={false} />
     </sprite>
   );
@@ -128,12 +128,24 @@ function Reefer({ doorOpen }: { doorOpen: boolean }) {
   );
 }
 
+// Pull the camera back on narrow (portrait phone) screens so the whole 40 ft box stays in view.
+function FitCamera() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const k = size.width / size.height < 1.3 ? 1.55 : 1;
+    camera.position.set(3.6 * k, 2.2 * k, 3.9 * k);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+  return null;
+}
+
 export default function Container3D({ snap }: { snap: Snapshot }) {
   const latest = snap.trusted.at(-1);
   const lastDoor = snap.readings.filter((r) => r.node === "A").at(-1)?.door === 1;
   return (
     <div className="h-[300px] md:h-[340px] w-full rounded-lg overflow-hidden bg-gradient-to-b from-[#0a1626] to-[#050b14]">
       <Canvas camera={{ position: [3.6, 2.2, 3.9], fov: 42 }} dpr={[1, 2]}>
+        <FitCamera />
         <ambientLight intensity={0.5} />
         <directionalLight position={[5, 8, 5]} intensity={1.1} />
         <gridHelper args={[14, 28, "#1c2f4a", "#10203a"]} />
