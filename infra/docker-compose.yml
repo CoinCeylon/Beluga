@@ -1,0 +1,7 @@
+# Optional MQTT broker. The simulator publishes cp/<container>/<node>/reading
+# here when MQTT_URL=mqtt://localhost:1883 is set; the app does not need it.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    command: mosquitto -c /mosquitto-no-auth.conf

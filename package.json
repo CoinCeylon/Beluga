@@ -1,0 +1,13 @@
+{
+  "name": "beluga",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "dev": "pnpm --filter @beluga/web dev",
+    "build": "pnpm --filter @beluga/web build",
+    "sim": "pnpm --filter @beluga/sim start",
+    "test": "pnpm -r test"
+  }
+}

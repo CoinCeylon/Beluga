@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-journal
+.DS_Store
+contracts/aiken/**/build/
+contracts/aiken/**/artifacts/
+apps/web/AGENTS.md
+apps/web/CLAUDE.md
