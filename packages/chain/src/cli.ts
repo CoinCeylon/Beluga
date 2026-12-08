@@ -1,11 +1,12 @@
 // Small CLI to try the escrow on Preprod without the app.
 //   pnpm --filter @beluga/chain cli wallets      create demo wallets (data/wallets.json) and show addresses + balances
 //   pnpm --filter @beluga/chain cli fund         buyer sends 100 tADA each to seller and forwarder (they pay their own fees)
+//   pnpm --filter @beluga/chain cli reclaim      lock 10 tADA with reclaim_after = now + 3 min, wait, then the buyer takes it back
 //   pnpm --filter @beluga/chain cli demo         lock 20 tADA, sign a summary with 2 test node keys, settle
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { publicKeyHex, signHex, summaryMessage, blake2b256Hex, type VoyageSummary } from "@beluga/core";
-import { EXPLORER, ROLES, SCRIPT_ADDRESS, lock, newMnemonic, send, settle, wallet, type Role, type Terms } from "./escrow.ts";
+import { EXPLORER, ROLES, SCRIPT_ADDRESS, lock, newMnemonic, reclaim, send, settle, waitForTx, wallet, type Role, type Terms } from "./escrow.ts";
 
 const DATA = process.env.BELUGA_DATA ?? join(process.cwd(), "data");
 mkdirSync(DATA, { recursive: true });
@@ -63,3 +64,28 @@ if (cmd === "fund") {
   console.log("fund:", EXPLORER + res.txHash);
 }
 
+if (cmd === "reclaim") {
+  // Nobody settles (e.g. the nodes never sign): after reclaim_after the buyer gets the money back.
+  const terms: Terms = {
+    buyer: info.buyer.pkh, seller: info.seller.pkh, forwarder: info.forwarder.pkh,
+    nodeKeys: ["11", "22", "33"].map((x) => publicKeyHex(x.repeat(32))), container: "MSKU7654321",
+    bands: [{ maxDegreeMinutes: 30, sellerPct: 100 }, { maxDegreeMinutes: 180, sellerPct: 95 }, { maxDegreeMinutes: 600, sellerPct: 70 }],
+    deadline: Date.now() + 60_000, reclaimAfter: Date.now() + 180_000,
+  };
+  const locked = await lock(ws.buyer, terms, 10_000_000);
+  console.log("lock:", EXPLORER + locked.txHash);
+  await waitForTx(locked.txHash);
+  const wait = terms.reclaimAfter + 60_000 - Date.now(); // validity starts after reclaim_after; leave a slot margin
+  console.log(`locked; waiting ${Math.ceil(wait / 1000)} s until reclaim_after has passed…`);
+  await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+  for (let t = 0; t < 10; t++) {
+    try {
+      const r = await reclaim(ws.buyer, terms, locked);
+      console.log("reclaim:", EXPLORER + r.txHash);
+      break;
+    } catch (e) {
+      console.error("reclaim not accepted yet:", (e as Error).message.slice(0, 200));
+      await new Promise((r) => setTimeout(r, 20000));
+    }
+  }
+}

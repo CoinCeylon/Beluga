@@ -19,6 +19,8 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | Cardano escrow (Aiken): 2-of-3 node signatures checked on-chain, 15 tests | Working |
 | Agreement, fingerprint (passkey) handovers, report hashes, node-signed voyage summary, settlement | Working |
 | Preprod transactions via Mesh + Koios: lock and settle verified on-chain ([lock](https://preprod.cardanoscan.io/transaction/78e8b8844c539cdf0215b278d6db5146cbd3e7c879fa0e946888dee553a90a75), [settle 95/5](https://preprod.cardanoscan.io/transaction/f1383b2da2d576a6f710277253aa5009dc2ca968b077ad45d2ce0e0b46dacc44)) | Working |
+| Full shipment from the app on Preprod: [lock 50 tADA](https://preprod.cardanoscan.io/transaction/5d17d6c2f817f52ae21d9454e490e7fc7b273feef7d9bad341b0236af01eafc1), handover anchors ([sealed](https://preprod.cardanoscan.io/transaction/7033c1dc81907cdf97ff28bd682494b903c255068e9df25fea6cacf1db66961a), [loaded](https://preprod.cardanoscan.io/transaction/de100327e0aa959f127dfa7689f14df53ce4c8eb80edf411b170b0019a4709ef), [delivered](https://preprod.cardanoscan.io/transaction/75e12a19074b1290a487eb7455ff2f6d13db674f155845d56a15921dd41535d2)), [settle 100% with 3 node signatures](https://preprod.cardanoscan.io/transaction/ccb8115e9391489f6e16a45db418dc22d73656fdee6d05082a4a5b00569895d8) | Working |
+| Reclaim after the deadline when nobody settles: [lock](https://preprod.cardanoscan.io/transaction/bff0a95a3df697a0986110b899bd232524806ea0c8b59231e9b37a76a08d48eb), [reclaim](https://preprod.cardanoscan.io/transaction/8ae59287e67fef19c0d7763454ae15a7f27f3edf957c140eaab77e798df89f0f) | Working |
 | 3D reefer view, offline route map, dynamic QR with a public check page | Working |
 | Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof: contract compiles, circuit tests pass locally | Working (not deployed) |
@@ -67,7 +69,7 @@ Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the 
 
 ### Cardano Preprod
 
-Without wallets the app still runs the whole flow and labels steps "not on chain". To send real Preprod transactions, put three demo wallets in `.env` at the repo root (`BUYER_MNEMONIC`, `SELLER_MNEMONIC`, `FORWARDER_MNEMONIC`; testnet only) and fund the buyer from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). `pnpm --filter @beluga/chain cli wallets` prints the addresses and balances.
+Without wallets the app still runs the whole flow and labels steps "not on chain". To send real Preprod transactions, put three demo wallets in `.env` at the repo root (`BUYER_MNEMONIC`, `SELLER_MNEMONIC`, `FORWARDER_MNEMONIC`; testnet only) and fund the buyer from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). `pnpm --filter @beluga/chain cli wallets` prints the addresses and balances, `cli fund` gives the seller and forwarder 100 tADA each for their own fees, and `cli reclaim` shows the refund path (lock, wait 3 minutes, reclaim).
 
 Fingerprint sign-off uses passkeys (WebAuthn), which browsers allow on `localhost` or over HTTPS.
 
