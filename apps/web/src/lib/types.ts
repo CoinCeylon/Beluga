@@ -1,0 +1,21 @@
+// Client-side shape of /api/containers/[id]. Kept in sync with lib/queries.ts.
+export interface Snapshot {
+  container: string;
+  limitC: number;
+  nodes: { node: string; pubkey: string }[];
+  perNode: { node: string; seq: number; ts: string; t_air: number; t_probe: number; case_c: number; sig_ok: number; chain_ok: number; attested: number }[];
+  trusted: { seq: number; ts: string; value: number | null; status: "trusted" | "provisional" | "disagreement"; agreeing: string; outliers: string }[];
+  readings: { node: string; seq: number; ts: string; t_air: number; t_probe: number; door: number; lat: number | null; lon: number | null; sig_ok: number; chain_ok: number }[];
+  risk: { degreeMinutes: number; minutesAbove: number; maxC: number | null; band: "Good" | "Watch" | "At risk" | "Reject"; payoutPct: number };
+  position: { lat: number; lon: number; ts: string } | null;
+  totals: { readings: number; sigOk: number; chainOk: number; attestations: number; attestOk: number };
+  events: { id: number; ts: string; kind: string; node: string | null; detail: string }[];
+}
+
+export interface SimControl {
+  scenario: "normal" | "door_open" | "compressor_fail";
+  fault: "none" | "tamper" | "dead";
+  offline: boolean;
+  paused: boolean;
+  speed: number;
+}

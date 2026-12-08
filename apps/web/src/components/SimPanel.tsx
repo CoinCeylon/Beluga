@@ -1,0 +1,53 @@
+"use client";
+import type { SimControl } from "@/lib/types";
+
+const SCENARIOS: { id: SimControl["scenario"]; label: string; hint: string }[] = [
+  { id: "normal", label: "Normal voyage", hint: "Reefer holds −22 °C" },
+  { id: "door_open", label: "Open the door", hint: "Short spike at port" },
+  { id: "compressor_fail", label: "Compressor fails", hint: "Real excursion" },
+];
+const FAULTS: { id: SimControl["fault"]; label: string }[] = [
+  { id: "none", label: "All honest" },
+  { id: "tamper", label: "Tamper with C" },
+  { id: "dead", label: "Kill node C" },
+];
+
+export function SimPanel({ container, control, onChange }: { container: string; control: SimControl | null; onChange: (c: SimControl) => void }) {
+  const set = async (patch: Partial<SimControl>) => {
+    const res = await fetch("/api/sim/control", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ container, ...patch }) });
+    onChange(await res.json());
+  };
+  const btn = (active: boolean) =>
+    `rounded-lg border px-3 py-2 text-left text-sm transition ${active ? "border-ice bg-ice/10 text-ice" : "border-line hover:border-slate-500"}`;
+
+  return (
+    <div className="panel p-4 space-y-4">
+      <div>
+        <h2 className="font-medium">Demo control</h2>
+        <p className="text-xs text-slate-500">Drives the simulated nodes. Real nodes ignore this.</p>
+      </div>
+      <div className="grid gap-2">
+        {SCENARIOS.map((s) => (
+          <button key={s.id} className={btn(control?.scenario === s.id)} onClick={() => set({ scenario: s.id })}>
+            {s.label} <span className="block text-xs text-slate-500">{s.hint}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {FAULTS.map((f) => (
+          <button key={f.id} className={btn(control?.fault === f.id) + " text-xs"} onClick={() => set({ fault: f.id })}>{f.label}</button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 text-sm">
+        <button className={btn(!!control?.offline) + " flex-1"} onClick={() => set({ offline: !control?.offline })}>
+          {control?.offline ? "Reconnect at port" : "Lose signal at sea"}
+        </button>
+        <button className={btn(!!control?.paused)} onClick={() => set({ paused: !control?.paused })}>{control?.paused ? "▶" : "❚❚"}</button>
+      </div>
+      <label className="block text-xs text-slate-400">
+        Speed: <span className="num">{control?.speed ?? 30}</span> voyage minutes per tick
+        <input type="range" min={5} max={240} step={5} value={control?.speed ?? 30} onChange={(e) => set({ speed: Number(e.target.value) })} className="w-full accent-sky-400" />
+      </label>
+    </div>
+  );
+}
