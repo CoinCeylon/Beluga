@@ -29,6 +29,39 @@ export async function wallet(words: string[]) {
   return { w, address, pkh: deserializeAddress(address).pubKeyHash };
 }
 
+// ---- One transaction at a time per wallet ----
+// Koios only sees a wallet's new UTxOs once its last transaction is in a block. Building a second
+// transaction before that spends inputs that are already gone, and the node rejects it. So each
+// wallet's transactions queue up, and each waits for the previous one to confirm.
+const g = globalThis as unknown as { __belugaQueues?: Map<string, Promise<unknown>>; __belugaLastTx?: Map<string, string> };
+const queues = (g.__belugaQueues ??= new Map());
+const lastTx = (g.__belugaLastTx ??= new Map());
+
+export async function waitForTx(txHash: string, timeoutMs = 240_000) {
+  const p = provider();
+  for (const end = Date.now() + timeoutMs; Date.now() < end; ) {
+    try {
+      await p.fetchTxInfo(txHash);
+      return true;
+    } catch {
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+  return false;
+}
+
+async function exclusive<T extends { txHash: string }>(address: string, fn: () => Promise<T>): Promise<T> {
+  const run = (queues.get(address) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const prev = lastTx.get(address);
+    if (prev) await waitForTx(prev);
+    const res = await fn();
+    lastTx.set(address, res.txHash);
+    return res;
+  });
+  queues.set(address, run);
+  return run;
+}
+
 export const newMnemonic = () => MeshWallet.brew() as string[];
 
 // ---- Plutus data, in Mesh's "JSON" format ----
@@ -90,17 +123,18 @@ function pickCollateral(utxos: UTxO[]) {
 /** Buyer locks the payment at the script with the agreed terms as inline datum. */
 export async function lock(buyerWords: string[], terms: Terms, lovelace: number) {
   const { w, address } = await wallet(buyerWords);
-  const utxos = await w.getUtxos();
-  const tx = builder();
-  const unsigned = await tx
-    .txOut(SCRIPT_ADDRESS, [{ unit: "lovelace", quantity: String(lovelace) }])
-    .txOutInlineDatumValue(datumJson(terms), "JSON")
-    .metadataValue(1967, { app: "beluga", action: "lock", container: terms.container })
-    .changeAddress(address)
-    .selectUtxosFrom(utxos)
-    .complete();
-  const txHash = await w.submitTx(await w.signTx(unsigned));
-  return { txHash, outputIndex: 0 };
+  return exclusive(address, async () => {
+    const utxos = await w.getUtxos();
+    const unsigned = await builder()
+      .txOut(SCRIPT_ADDRESS, [{ unit: "lovelace", quantity: String(lovelace) }])
+      .txOutInlineDatumValue(datumJson(terms), "JSON")
+      .metadataValue(1967, { app: "beluga", action: "lock", container: terms.container })
+      .changeAddress(address)
+      .selectUtxosFrom(utxos)
+      .complete();
+    const txHash = await w.submitTx(await w.signTx(unsigned));
+    return { txHash, outputIndex: 0 };
+  });
 }
 
 async function findEscrowUtxo(txHash: string, outputIndex = 0) {
@@ -119,63 +153,80 @@ export async function settle(opts: {
   summary: VoyageSummary; sigs: { keyIndex: number; signature: string }[]; buyerAddress: string; sellerAddress: string;
 }) {
   const { w, address, pkh } = await wallet(opts.signerWords);
-  const utxos = await w.getUtxos();
-  const esc = await findEscrowUtxo(opts.escrow.txHash, opts.escrow.outputIndex);
-  const locked = Number(esc.output.amount.find((a) => a.unit === "lovelace")!.quantity);
-  const pct = sellerPct(opts.terms.bands, opts.summary.degreeMinutes);
-  const sellerShare = Math.floor((locked * pct) / 100);
-  const buyerShare = locked - sellerShare;
-  const col = pickCollateral(utxos);
+  return exclusive(address, async () => {
+    const utxos = await w.getUtxos();
+    const esc = await findEscrowUtxo(opts.escrow.txHash, opts.escrow.outputIndex);
+    const locked = Number(esc.output.amount.find((a) => a.unit === "lovelace")!.quantity);
+    const pct = sellerPct(opts.terms.bands, opts.summary.degreeMinutes);
+    const sellerShare = Math.floor((locked * pct) / 100);
+    const buyerShare = locked - sellerShare;
+    const col = pickCollateral(utxos);
 
-  const tx = builder()
-    .spendingPlutusScriptV3()
-    .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
-    .txInInlineDatumPresent()
-    .txInRedeemerValue(settleRedeemer(opts.summary, opts.sigs), "JSON")
-    .txInScript(SCRIPT_CBOR)
-    .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
-    .requiredSignerHash(pkh);
-  if (sellerShare > 0) tx.txOut(opts.sellerAddress, [{ unit: "lovelace", quantity: String(sellerShare) }]);
-  if (buyerShare > 0) tx.txOut(opts.buyerAddress, [{ unit: "lovelace", quantity: String(buyerShare) }]);
-  if (opts.signerRole === "seller") tx.invalidBefore(Number(resolveSlotNo("preprod", opts.terms.deadline + 1000)) + 1);
-  const unsigned = await tx
-    .metadataValue(1967, { app: "beluga", action: "settle", container: opts.terms.container, readings_root: opts.summary.readingsRoot, seller_pct: pct })
-    .changeAddress(address)
-    .selectUtxosFrom(utxos)
-    .complete();
-  const txHash = await w.submitTx(await w.signTx(unsigned));
-  return { txHash, sellerShare, buyerShare, pct };
+    const tx = builder()
+      .spendingPlutusScriptV3()
+      .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
+      .txInInlineDatumPresent()
+      .txInRedeemerValue(settleRedeemer(opts.summary, opts.sigs), "JSON")
+      .txInScript(SCRIPT_CBOR)
+      .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
+      .requiredSignerHash(pkh);
+    if (sellerShare > 0) tx.txOut(opts.sellerAddress, [{ unit: "lovelace", quantity: String(sellerShare) }]);
+    if (buyerShare > 0) tx.txOut(opts.buyerAddress, [{ unit: "lovelace", quantity: String(buyerShare) }]);
+    if (opts.signerRole === "seller") tx.invalidBefore(Number(resolveSlotNo("preprod", opts.terms.deadline + 1000)) + 1);
+    const unsigned = await tx
+      .metadataValue(1967, { app: "beluga", action: "settle", container: opts.terms.container, readings_root: opts.summary.readingsRoot, seller_pct: pct })
+      .changeAddress(address)
+      .selectUtxosFrom(utxos)
+      .complete();
+    const txHash = await w.submitTx(await w.signTx(unsigned));
+    return { txHash, sellerShare, buyerShare, pct };
+  });
 }
 
 /** Buyer takes the funds back after reclaim_after. */
 export async function reclaim(buyerWords: string[], terms: Terms, escrow: { txHash: string; outputIndex: number }) {
   const { w, address, pkh } = await wallet(buyerWords);
-  const utxos = await w.getUtxos();
-  const esc = await findEscrowUtxo(escrow.txHash, escrow.outputIndex);
-  const col = pickCollateral(utxos);
-  const unsigned = await builder()
-    .spendingPlutusScriptV3()
-    .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
-    .txInInlineDatumPresent()
-    .txInRedeemerValue(RECLAIM, "JSON")
-    .txInScript(SCRIPT_CBOR)
-    .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
-    .requiredSignerHash(pkh)
-    .invalidBefore(Number(resolveSlotNo("preprod", terms.reclaimAfter + 1000)) + 1)
-    .changeAddress(address)
-    .selectUtxosFrom(utxos)
-    .complete();
-  return { txHash: await w.submitTx(await w.signTx(unsigned)) };
+  return exclusive(address, async () => {
+    const utxos = await w.getUtxos();
+    const esc = await findEscrowUtxo(escrow.txHash, escrow.outputIndex);
+    const col = pickCollateral(utxos);
+    const unsigned = await builder()
+      .spendingPlutusScriptV3()
+      .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
+      .txInInlineDatumPresent()
+      .txInRedeemerValue(RECLAIM, "JSON")
+      .txInScript(SCRIPT_CBOR)
+      .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
+      .requiredSignerHash(pkh)
+      .invalidBefore(Number(resolveSlotNo("preprod", terms.reclaimAfter + 1000)) + 1)
+      .changeAddress(address)
+      .selectUtxosFrom(utxos)
+      .complete();
+    return { txHash: await w.submitTx(await w.signTx(unsigned)) };
+  });
+}
+
+/** Plain payment from one wallet to several addresses (used to give each demo party fee money). */
+export async function send(words: string[], outs: { address: string; lovelace: number }[]) {
+  const { w, address } = await wallet(words);
+  return exclusive(address, async () => {
+    const tx = builder();
+    for (const o of outs) tx.txOut(o.address, [{ unit: "lovelace", quantity: String(o.lovelace) }]);
+    const unsigned = await tx.changeAddress(address).selectUtxosFrom(await w.getUtxos()).complete();
+    return { txHash: await w.submitTx(await w.signTx(unsigned)) };
+  });
 }
 
 /** Anchor a handover report hash on Cardano as transaction metadata (label 1967). */
 export async function anchor(words: string[], payload: Record<string, string | number>) {
   const { w, address } = await wallet(words);
-  const unsigned = await builder()
-    .txOut(address, [{ unit: "lovelace", quantity: "1500000" }])
-    .metadataValue(1967, { app: "beluga", ...payload })
-    .changeAddress(address)
-    .selectUtxosFrom(await w.getUtxos())
-    .complete();
-  return { txHash: await w.submitTx(await w.signTx(unsigned)) };
+  return exclusive(address, async () => {
+    const unsigned = await builder()
+      .txOut(address, [{ unit: "lovelace", quantity: "1500000" }])
+      .metadataValue(1967, { app: "beluga", ...payload })
+      .changeAddress(address)
+      .selectUtxosFrom(await w.getUtxos())
+      .complete();
+    return { txHash: await w.submitTx(await w.signTx(unsigned)) };
+  });
 }
