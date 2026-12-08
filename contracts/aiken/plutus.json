@@ -1,0 +1,227 @@
+{
+  "preamble": {
+    "title": "beluga/escrow",
+    "description": "Aiken contracts for project 'beluga/escrow'",
+    "version": "0.0.0",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.24+bacbeb3"
+    },
+    "license": "Apache-2.0"
+  },
+  "validators": [
+    {
+      "title": "escrow.escrow.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/beluga~1types~1EscrowDatum"
+        }
+      },
+      "redeemer": {
+        "title": "action",
+        "schema": {
+          "$ref": "#/definitions/beluga~1types~1Action"
+        }
+      },
+      "compiledCode": "5906b101010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cdc3a400530080024888966002600460106ea800e2653001300d00198069807000cdc3a400091119912cc004c00c00626464b300130150018992cc004c018c044dd5000c4c8c8c8c8ca60026eb4c0680066eb8c0680166eb8c0680126eb4c06800e6eb4c0680092222259800981000344c8cc004004dd61810006912cc004006023132598009809980f1baa0018991919912cc004c09c00e26600e00e604e00d1640906eb8c090004dd698120011812000980f9baa0018b203a3021001407d164074301a0013019001301800130170013012375400316404060280051640486028002601e6ea802a2b300130080018acc004c03cdd5005400a2c80822b30013370e9002000c566002601e6ea802a005164041164034806900d0acc004c004c030dd50014660026020601a6ea800a464660020026eb0c048c04cc04cc04cc04cc04cc04cc04cc04cc03cdd5003912cc00400629422b30013371e6eb8c04c00400e29462660040046028002807101148c044c048c048006460226024003300c37540112301130123012301230123012301230120014888888c966002601000713322323322598009806980c1baa00289919192cc004cdc79bae301f301c37540086eb8c07cc080c080c080c080c070dd5007c56600266e25200498009112cc00400a2980103d87a80008acc004c04c0062601466042604400497ae08cc00400e6046005337009000800a0064074810244b30010018a5eb82264660426ea0004cc00c00cc8cc004004c09000c896600200314bd7044cc896600330013370e00400b4a14a2810a26604a6ea0008cc0100100062660080080028108dd698120009812800a044375a604200280fa44b30010018a40011337009001198010011811000a03e9bac301f302030203020301c375401f3766008911114c004c014016600800930030034888c004c008c8cc004004dd618141814808912cc004006297ae089919912cc004c088c0a0dd500144cc014014006266056605860526ea8008cc014014005027192cc004c070c09cdd5000c5660033001375c605660506ea8006011375c603060506ea800972a8980999815181598141baa0024bd7045300103d87a8000409914c103d87a8000409864b30013371000290004530103d87a8000899803804800a04c375a6054604e6ea8004c0ac008c0a40050271159800acc004c038dd7180f980e1baa00f8a518acc004c038dd71806180e1baa00f8998049805180e1baa014375a603e60406040604060406040604060386ea803e294101a20348992cc004cdc4801198009bac300e301d375402a6eb8c034c074dd500844cdc499b81003002330013758601c603a6ea8054dd71810180e9baa0108a50406c44653001001801d20004004444b30010028800c66002007302500299192cc004c05cc088dd5000c56600266e3cdd7181318119baa001006899b80003300a3756602660466ea800a2006810a20068108c094c088dd5181298111baa0013024002400c8112294101a452820348a50406866e0ccdc10009991192cc004c048c074dd5000c4dd69807180f1baa3021301e375400314800101c19803801119b89002375a6042603c6ea8004dd6180f180f980f980f980f980f980d9baa00e375a601860366ea800d20c80130013756601460346ea8c028c068dd5180e980d1baa0032323322330020020012259800800c00e2646644b3001337229101000028acc004cdc7a441000028800c01901e44cc014014c09001101e1bae301d001375a603c002604000280f0c8c8cc004004010896600200300389919912cc004cdc8a441000028acc004cdc7a441000028800c01901f44cc014014c09401101f1bae301e0013756603e002604200280f852f5bded8c029000459017198009bac301a3017375401e466ebcc06cc060dd5000807180d001911919800800801912cc0040062980103d87a80008992cc004c0100062600c6603a00297ae0899801801980f8012032301d001406c60286ea803cdd2a40011598009806801c566002600c6eb8c05cc050dd5003c4cc004c008c050dd50061bad30023014375400f14a080922b30013006375c602e60286ea801e2b30013006375c600860286ea801e2600c6eb8c014c050dd5003c52820248a50404880910121119192cc004c040006264b3001301130173754601060306ea8c06cc060dd5002c4cdc4002000c4cdc4802000a02c375a6034602e6ea800a2b3001300b0018a508a51405480a8c054dd5000980c180a9baa3018301537540048b2016300c37540103009375400716401c300800130033754011149a26cac80081",
+      "hash": "a5cf920e42663ba17677360e5dce8afccf34b24e9081b778cf8ed6a4"
+    },
+    {
+      "title": "escrow.escrow.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "5906b101010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cdc3a400530080024888966002600460106ea800e2653001300d00198069807000cdc3a400091119912cc004c00c00626464b300130150018992cc004c018c044dd5000c4c8c8c8c8ca60026eb4c0680066eb8c0680166eb8c0680126eb4c06800e6eb4c0680092222259800981000344c8cc004004dd61810006912cc004006023132598009809980f1baa0018991919912cc004c09c00e26600e00e604e00d1640906eb8c090004dd698120011812000980f9baa0018b203a3021001407d164074301a0013019001301800130170013012375400316404060280051640486028002601e6ea802a2b300130080018acc004c03cdd5005400a2c80822b30013370e9002000c566002601e6ea802a005164041164034806900d0acc004c004c030dd50014660026020601a6ea800a464660020026eb0c048c04cc04cc04cc04cc04cc04cc04cc04cc03cdd5003912cc00400629422b30013371e6eb8c04c00400e29462660040046028002807101148c044c048c048006460226024003300c37540112301130123012301230123012301230120014888888c966002601000713322323322598009806980c1baa00289919192cc004cdc79bae301f301c37540086eb8c07cc080c080c080c080c070dd5007c56600266e25200498009112cc00400a2980103d87a80008acc004c04c0062601466042604400497ae08cc00400e6046005337009000800a0064074810244b30010018a5eb82264660426ea0004cc00c00cc8cc004004c09000c896600200314bd7044cc896600330013370e00400b4a14a2810a26604a6ea0008cc0100100062660080080028108dd698120009812800a044375a604200280fa44b30010018a40011337009001198010011811000a03e9bac301f302030203020301c375401f3766008911114c004c014016600800930030034888c004c008c8cc004004dd618141814808912cc004006297ae089919912cc004c088c0a0dd500144cc014014006266056605860526ea8008cc014014005027192cc004c070c09cdd5000c5660033001375c605660506ea8006011375c603060506ea800972a8980999815181598141baa0024bd7045300103d87a8000409914c103d87a8000409864b30013371000290004530103d87a8000899803804800a04c375a6054604e6ea8004c0ac008c0a40050271159800acc004c038dd7180f980e1baa00f8a518acc004c038dd71806180e1baa00f8998049805180e1baa014375a603e60406040604060406040604060386ea803e294101a20348992cc004cdc4801198009bac300e301d375402a6eb8c034c074dd500844cdc499b81003002330013758601c603a6ea8054dd71810180e9baa0108a50406c44653001001801d20004004444b30010028800c66002007302500299192cc004c05cc088dd5000c56600266e3cdd7181318119baa001006899b80003300a3756602660466ea800a2006810a20068108c094c088dd5181298111baa0013024002400c8112294101a452820348a50406866e0ccdc10009991192cc004c048c074dd5000c4dd69807180f1baa3021301e375400314800101c19803801119b89002375a6042603c6ea8004dd6180f180f980f980f980f980f980d9baa00e375a601860366ea800d20c80130013756601460346ea8c028c068dd5180e980d1baa0032323322330020020012259800800c00e2646644b3001337229101000028acc004cdc7a441000028800c01901e44cc014014c09001101e1bae301d001375a603c002604000280f0c8c8cc004004010896600200300389919912cc004cdc8a441000028acc004cdc7a441000028800c01901f44cc014014c09401101f1bae301e0013756603e002604200280f852f5bded8c029000459017198009bac301a3017375401e466ebcc06cc060dd5000807180d001911919800800801912cc0040062980103d87a80008992cc004c0100062600c6603a00297ae0899801801980f8012032301d001406c60286ea803cdd2a40011598009806801c566002600c6eb8c05cc050dd5003c4cc004c008c050dd50061bad30023014375400f14a080922b30013006375c602e60286ea801e2b30013006375c600860286ea801e2600c6eb8c014c050dd5003c52820248a50404880910121119192cc004c040006264b3001301130173754601060306ea8c06cc060dd5002c4cdc4002000c4cdc4802000a02c375a6034602e6ea800a2b3001300b0018a508a51405480a8c054dd5000980c180a9baa3018301537540048b2016300c37540103009375400716401c300800130033754011149a26cac80081",
+      "hash": "a5cf920e42663ba17677360e5dce8afccf34b24e9081b778cf8ed6a4"
+    }
+  ],
+  "definitions": {
+    "ByteArray": {
+      "dataType": "bytes"
+    },
+    "Int": {
+      "dataType": "integer"
+    },
+    "List<ByteArray>": {
+      "dataType": "list",
+      "items": {
+        "$ref": "#/definitions/ByteArray"
+      }
+    },
+    "List<beluga/types/Band>": {
+      "dataType": "list",
+      "items": {
+        "$ref": "#/definitions/beluga~1types~1Band"
+      }
+    },
+    "List<beluga/types/NodeSig>": {
+      "dataType": "list",
+      "items": {
+        "$ref": "#/definitions/beluga~1types~1NodeSig"
+      }
+    },
+    "aiken/crypto/VerificationKeyHash": {
+      "title": "VerificationKeyHash",
+      "dataType": "bytes"
+    },
+    "beluga/types/Action": {
+      "title": "Action",
+      "anyOf": [
+        {
+          "title": "Settle",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "summary",
+              "$ref": "#/definitions/beluga~1types~1Summary"
+            },
+            {
+              "title": "sigs",
+              "$ref": "#/definitions/List<beluga~1types~1NodeSig>"
+            }
+          ]
+        },
+        {
+          "title": "Reclaim",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        },
+        {
+          "title": "Cancel",
+          "dataType": "constructor",
+          "index": 2,
+          "fields": []
+        }
+      ]
+    },
+    "beluga/types/Band": {
+      "title": "Band",
+      "description": "One payout band: if the voyage's degree-minutes above the limit are at or\n below `max_degree_minutes`, the seller gets `seller_pct` percent.",
+      "anyOf": [
+        {
+          "title": "Band",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "max_degree_minutes",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "seller_pct",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "beluga/types/EscrowDatum": {
+      "title": "EscrowDatum",
+      "description": "Terms the buyer, seller and forwarder agreed before the container was sealed.",
+      "anyOf": [
+        {
+          "title": "EscrowDatum",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "buyer",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "seller",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "forwarder",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "node_keys",
+              "description": "ed25519 public keys (32 bytes) of the three in-container nodes.",
+              "$ref": "#/definitions/List<ByteArray>"
+            },
+            {
+              "title": "container",
+              "description": "Container number, as UTF-8 bytes, e.g. \"MSKU1234567\".",
+              "$ref": "#/definitions/ByteArray"
+            },
+            {
+              "title": "bands",
+              "description": "Bands sorted by max_degree_minutes ascending. Anything above the last band pays 0%.",
+              "$ref": "#/definitions/List<beluga~1types~1Band>"
+            },
+            {
+              "title": "deadline",
+              "description": "POSIX ms. After this the seller may settle without the buyer.",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "reclaim_after",
+              "description": "POSIX ms. After this, with no settlement, the buyer may reclaim.",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "beluga/types/NodeSig": {
+      "title": "NodeSig",
+      "anyOf": [
+        {
+          "title": "NodeSig",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "key_index",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "signature",
+              "$ref": "#/definitions/ByteArray"
+            }
+          ]
+        }
+      ]
+    },
+    "beluga/types/Summary": {
+      "title": "Summary",
+      "description": "What the nodes sign at the end of the voyage.",
+      "anyOf": [
+        {
+          "title": "Summary",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "container",
+              "$ref": "#/definitions/ByteArray"
+            },
+            {
+              "title": "readings_root",
+              "description": "blake2b-256 commitment to every trusted reading hash, in order.",
+              "$ref": "#/definitions/ByteArray"
+            },
+            {
+              "title": "degree_minutes",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "max_temp_centi",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "count",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
