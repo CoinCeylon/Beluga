@@ -1,0 +1,121 @@
+import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  GENESIS_PREV, NODE_IDS, newSecretKeyHex, publicKeyHex, readingHash, signReading, signAttestation,
+  type Attestation, type NodeId, type Reading,
+} from "@beluga/core";
+import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
+import { positionAt, VOYAGE_DAYS } from "./route.ts";
+
+const CONTAINER = process.env.CONTAINER_ID ?? "MSKU1234567";
+const BASE = (process.env.INGEST_URL ?? "http://localhost:3000/api/ingest").replace(/\/api\/ingest$/, "");
+const TICK_MS = Number(process.env.TICK_MS ?? 2000);
+const DATA = process.env.SIM_DATA ?? join(process.cwd(), "data");
+const START = Date.parse(process.env.VOYAGE_START ?? "2026-12-01T06:00:00Z");
+
+mkdirSync(DATA, { recursive: true });
+
+// Each node has its own ed25519 key. On real hardware it would live on the Pi and never leave it.
+const keyFile = join(DATA, `keys-${CONTAINER}.json`);
+const keys: Record<NodeId, string> = existsSync(keyFile)
+  ? JSON.parse(readFileSync(keyFile, "utf8"))
+  : Object.fromEntries(NODE_IDS.map((n) => [n, newSecretKeyHex()]));
+writeFileSync(keyFile, JSON.stringify(keys, null, 2));
+const pubs = Object.fromEntries(NODE_IDS.map((n) => [n, publicKeyHex(keys[n])])) as Record<NodeId, string>;
+
+// Resume the hash chain where we left off, so restarts don't break it.
+const stateFile = join(DATA, `state-${CONTAINER}.json`);
+const state: { seq: number; minutes: number; prev: Record<NodeId, string> } = existsSync(stateFile)
+  ? JSON.parse(readFileSync(stateFile, "utf8"))
+  : { seq: 0, minutes: 0, prev: { A: GENESIS_PREV, B: GENESIS_PREV, C: GENESIS_PREV } };
+
+// Outbox survives restarts, so readings buffered while offline are never lost.
+const outboxFile = join(DATA, `outbox-${CONTAINER}.json`);
+const buffer: { readings: Reading[]; attestations: Attestation[] } = existsSync(outboxFile)
+  ? JSON.parse(readFileSync(outboxFile, "utf8"))
+  : { readings: [], attestations: [] };
+const saveOutbox = () => writeFileSync(outboxFile, JSON.stringify(buffer));
+const logFile = join(DATA, `log-${CONTAINER}.jsonl`); // local append-only copy, like the Pi's SQLite
+const box = new Container();
+let control: Control = { ...DEFAULT_CONTROL };
+
+let mqtt: { publish: (t: string, m: string, o?: object) => void } | null = null;
+if (process.env.MQTT_URL) {
+  const { connect } = await import("mqtt");
+  mqtt = connect(process.env.MQTT_URL, { clientId: `beluga-sim-${CONTAINER}` });
+}
+
+async function post(path: string, body: unknown) {
+  const res = await fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+async function register() {
+  await post("/api/nodes", { container: CONTAINER, nodes: pubs });
+}
+
+async function pollControl() {
+  try {
+    const res = await fetch(`${BASE}/api/sim/control?container=${CONTAINER}`);
+    if (res.ok) control = { ...DEFAULT_CONTROL, ...(await res.json()) };
+  } catch { /* keep last control */ }
+}
+
+async function tick() {
+  await pollControl();
+  if (control.paused) return;
+  if (state.minutes >= VOYAGE_DAYS * 24 * 60) return; // arrived
+  const minutes = Math.max(1, Math.min(control.speed, 240));
+  state.minutes += minutes;
+  state.seq += 1;
+  const door = box.step(control, minutes);
+  const ts = new Date(START + state.minutes * 60000).toISOString();
+  const pos = positionAt(state.minutes / (VOYAGE_DAYS * 24 * 60));
+
+  const fresh: Reading[] = [];
+  for (const node of NODE_IDS) {
+    if (node === "C" && control.fault === "dead") continue;
+    const r = signReading(
+      { v: 1, container: CONTAINER, node, seq: state.seq, ts, ...box.sense(node, control), door, lat: round4(pos.lat), lon: round4(pos.lon), prev: state.prev[node] },
+      keys[node],
+    );
+    state.prev[node] = readingHash(r);
+    fresh.push(r);
+  }
+  // Peer countersigning: every live node attests every other node's reading.
+  const atts = fresh.flatMap((r) => fresh.filter((o) => o.node !== r.node).map((o) => signAttestation(o.node, r, keys[o.node])));
+
+  appendFileSync(logFile, fresh.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  writeFileSync(stateFile, JSON.stringify(state));
+  buffer.readings.push(...fresh);
+  buffer.attestations.push(...atts);
+  saveOutbox();
+  for (const r of fresh) mqtt?.publish(`cp/${CONTAINER}/${r.node}/reading`, JSON.stringify(r), { qos: 1 });
+
+  process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${control.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
+
+  if (control.offline) return; // at sea with no link: keep buffering
+  try {
+    await post("/api/ingest", buffer);
+    buffer.readings = [];
+    buffer.attestations = [];
+    saveOutbox();
+  } catch (e) {
+    console.error("ingest failed, buffering:", (e as Error).message);
+  }
+}
+
+const round4 = (x: number) => Math.round(x * 10000) / 10000;
+
+console.log(`Beluga simulator: container ${CONTAINER}, 3 nodes, sending to ${BASE}`);
+for (const n of NODE_IDS) console.log(`  node ${n} public key ${pubs[n]}`);
+for (;;) {
+  try { await register(); break; } catch (e) { console.error("waiting for app:", (e as Error).message); await new Promise((r) => setTimeout(r, 3000)); }
+}
+let busy = false;
+setInterval(async () => {
+  if (busy) return;
+  busy = true;
+  try { await tick(); } finally { busy = false; }
+}, TICK_MS);

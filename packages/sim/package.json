@@ -1,0 +1,15 @@
+{
+  "name": "@beluga/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Simulates the three signed in-container nodes of one reefer container.",
+  "scripts": {
+    "start": "node --experimental-strip-types --no-warnings src/index.ts"
+  },
+  "dependencies": {
+    "@beluga/core": "workspace:*",
+    "mqtt": "^5.17.0"
+  }
+}
