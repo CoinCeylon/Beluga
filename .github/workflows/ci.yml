@@ -19,7 +19,7 @@ jobs:
       - name: Unit tests (core, sim, chain, Midnight circuit)
         run: pnpm test
       - name: Type-check web app
-        run: pnpm --filter @beluga/web exec tsc --noEmit
+        run: pnpm --filter @beluga/web typecheck
 
   aiken:
     runs-on: ubuntu-latest

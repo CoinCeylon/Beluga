@@ -25,7 +25,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): 
 ## Before you push
 ```powershell
 pnpm test                                   # core, sim, chain and Midnight circuit tests
-pnpm --filter @beluga/web exec tsc --noEmit # web type-check
+pnpm --filter @beluga/web typecheck        # web type-check
 cd contracts/aiken; aiken check             # validator tests
 ```
 
