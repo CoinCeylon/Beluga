@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canonicalize } from "./canonical.ts";
+import { newSecretKeyHex, publicKeyHex, GENESIS_PREV } from "./crypto.ts";
+import { signReading, verifyReading, readingHash, signAttestation, verifyAttestation, type UnsignedReading } from "./reading.ts";
+import { agree } from "./consensus.ts";
+import { scoreRisk } from "./risk.ts";
+
+test("canonicalize sorts keys and drops whitespace", () => {
+  assert.equal(canonicalize({ b: 1, a: [true, null, "x"], c: { z: 1, y: 2 } }), '{"a":[true,null,"x"],"b":1,"c":{"y":2,"z":1}}');
+});
+
+const body: UnsignedReading = {
+  v: 1, container: "MSKU1234567", node: "B", seq: 1, ts: "2026-12-08T09:14:00Z",
+  t_air_c: -19.4, t_probe_c: -20.1, rh: 71.2, case_c: 12.5, door: false, tilt_deg: 1.8, prev: GENESIS_PREV,
+};
+
+test("sign and verify a reading; tampering breaks it", () => {
+  const sk = newSecretKeyHex();
+  const pk = publicKeyHex(sk);
+  const r = signReading(body, sk);
+  assert.ok(verifyReading(r, pk));
+  assert.ok(!verifyReading({ ...r, t_air_c: -25 }, pk));
+  assert.equal(readingHash(r), readingHash(body));
+});
+
+test("attestation verifies with the attester key", () => {
+  const skA = newSecretKeyHex();
+  const r = signReading(body, newSecretKeyHex());
+  const a = signAttestation("A", r, skA);
+  assert.ok(verifyAttestation(a, publicKeyHex(skA)));
+  assert.ok(!verifyAttestation({ ...a, hash: "00".repeat(32) }, publicKeyHex(skA)));
+});
+
+test("2-of-3 agreement flags the odd node out", () => {
+  const p = agree("t", [{ node: "A", t_air_c: -20 }, { node: "B", t_air_c: -20.6 }, { node: "C", t_air_c: -5 }]);
+  assert.equal(p.status, "trusted");
+  assert.deepEqual(p.outliers, ["C"]);
+  assert.equal(p.value, -20.3);
+  assert.equal(agree("t", [{ node: "A", t_air_c: -20 }, { node: "B", t_air_c: -10 }, { node: "C", t_air_c: 0 }]).status, "disagreement");
+});
+
+test("risk bands from degree-minutes", () => {
+  const t0 = Date.parse("2026-12-08T00:00:00Z");
+  const pts = (vals: number[]) => vals.map((v, i) => ({ ts: new Date(t0 + i * 30 * 60000).toISOString(), value: v }));
+  assert.equal(scoreRisk(pts([-22, -22, -22])).band, "Good");
+  const bad = scoreRisk(pts([-22, -10, -10, -22])); // 2 x 30 min at 8 degrees over = 480
+  assert.equal(bad.degreeMinutes, 480);
+  assert.equal(bad.band, "At risk");
+});
