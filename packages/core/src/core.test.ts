@@ -60,3 +60,14 @@ test("summary CBOR matches the Aiken test vector", () => {
   });
   assert.equal(bytesToHex(msg), "d8799f4b4d534b55313233343536375820ed12e5be646834f46b3e5a24ce5b96b06ffaa2f8af6313cb6e4693af4655d08f18783906711903f0ff");
 });
+
+import { predictShelfLife, hqlDays } from "./shelflife.ts";
+
+test("shelf life: warm hours cost more than cold ones", () => {
+  assert.equal(Math.round(hqlDays(-18)), 365);
+  const t0 = Date.parse("2026-12-01T00:00:00Z");
+  const series = (v: number) => Array.from({ length: 49 }, (_, i) => ({ ts: new Date(t0 + i * 3600000).toISOString(), value: v }));
+  const cold = predictShelfLife(series(-22)), warm = predictShelfLife(series(-5));
+  assert.ok(warm.usedPct > cold.usedPct * 10);
+  assert.equal(cold.extraLossDays, 0);
+});

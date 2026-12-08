@@ -5,3 +5,5 @@ export * from "./consensus.ts";
 export * from "./risk.ts";
 export * from "./plutus.ts";
 export * from "./summary.ts";
+export * from "./route.ts";
+export * from "./shelflife.ts";

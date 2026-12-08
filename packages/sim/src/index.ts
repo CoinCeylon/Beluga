@@ -6,7 +6,7 @@ import {
   type Attestation, type NodeId, type Reading, type VoyageSummary,
 } from "@beluga/core";
 import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
-import { positionAt, VOYAGE_DAYS } from "./route.ts";
+import { positionAt, VOYAGE_DAYS } from "@beluga/core";
 
 const CONTAINER = process.env.CONTAINER_ID ?? "MSKU1234567";
 const BASE = (process.env.INGEST_URL ?? "http://localhost:3000/api/ingest").replace(/\/api\/ingest$/, "");
@@ -26,9 +26,8 @@ const pubs = Object.fromEntries(NODE_IDS.map((n) => [n, publicKeyHex(keys[n])]))
 
 // Resume the hash chain where we left off, so restarts don't break it.
 const stateFile = join(DATA, `state-${CONTAINER}.json`);
-const state: { seq: number; minutes: number; prev: Record<NodeId, string> } = existsSync(stateFile)
-  ? JSON.parse(readFileSync(stateFile, "utf8"))
-  : { seq: 0, minutes: 0, prev: { A: GENESIS_PREV, B: GENESIS_PREV, C: GENESIS_PREV } };
+const newState = () => ({ seq: 0, minutes: 0, reset: 0, prev: { A: GENESIS_PREV, B: GENESIS_PREV, C: GENESIS_PREV } as Record<NodeId, string> });
+const state: ReturnType<typeof newState> = existsSync(stateFile) ? { ...newState(), ...JSON.parse(readFileSync(stateFile, "utf8")) } : newState();
 
 // Outbox survives restarts, so readings buffered while offline are never lost.
 const outboxFile = join(DATA, `outbox-${CONTAINER}.json`);
@@ -97,6 +96,18 @@ async function signSummaryIfAsked() {
 
 async function tick() {
   await pollControl();
+  if (control.reset && control.reset !== state.reset) {
+    // The app started a new voyage: start a fresh chain, keep the node keys.
+    Object.assign(state, newState(), { reset: control.reset });
+    buffer.readings = []; buffer.attestations = [];
+    writeFileSync(logFile, "");
+    saveOutbox(); writeFileSync(stateFile, JSON.stringify(state));
+    box.air = -22; box.doorTicks = 0;
+    signedSummaries.clear(); warned.clear();
+    await register();
+    console.log("new voyage started");
+    return;
+  }
   await signSummaryIfAsked();
   if (control.paused) return;
   if (state.minutes >= VOYAGE_DAYS * 24 * 60) return; // arrived

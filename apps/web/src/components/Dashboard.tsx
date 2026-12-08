@@ -3,12 +3,17 @@ import { useEffect, useState } from "react";
 import type { Snapshot, SimControl } from "@/lib/types";
 import { TempChart, NODE_COLORS } from "./TempChart";
 import { SimPanel } from "./SimPanel";
+import { RouteMap } from "./RouteMap";
+import { LiveQR } from "./LiveQR";
+import dynamic from "next/dynamic";
+
+const Container3D = dynamic(() => import("./Container3D"), { ssr: false, loading: () => <div className="h-[300px] md:h-[340px]" /> });
 
 const BAND_STYLE: Record<string, string> = {
   Good: "text-ok", Watch: "text-warn", "At risk": "text-orange-400", Reject: "text-bad",
 };
 const EVENT_ICON: Record<string, string> = {
-  door_open: "🚪", excursion_start: "🔥", excursion_end: "❄️", sensor_disagreement: "⚠️", sensors_agree: "✅",
+  door_open: "🚪", agreement: "✍️", escrow_locked: "🔒", handover: "🤝", handover_anchored: "⚓", summary_requested: "📋", summary_signed: "🖊️", escrow_settled: "💸", excursion_start: "🔥", excursion_end: "❄️", sensor_disagreement: "⚠️", sensors_agree: "✅",
   chain_break: "⛓️", bad_signature: "✖️", key_changed: "🔑",
 };
 
@@ -54,7 +59,9 @@ export function Dashboard({ container }: { container: string }) {
           sub={latest ? (latest.status === "trusted" ? `${latest.agreeing.length} of 3 nodes agree` : latest.status) : ""}
           tone={latest?.value != null && latest.value > (snap?.limitC ?? -18) ? "text-bad" : "text-ice"} />
         <Stat label="Quality risk" value={snap?.risk.band ?? "–"} sub={`${snap?.risk.degreeMinutes ?? 0} degree-minutes over`} tone={BAND_STYLE[snap?.risk.band ?? "Good"]} />
-        <Stat label="Seller payout" value={`${snap?.risk.payoutPct ?? 100}%`} sub="from escrow, by refund band" tone="text-foreground" />
+        <Stat label="Shelf life left (AI forecast)" value={`${snap?.shelf.daysLeftAtMinus18 ?? 365} d`}
+          sub={snap?.shelf.extraLossDays ? `${snap.shelf.extraLossDays} days lost to temperature abuse · payout ${snap.risk.payoutPct}%` : `at −18 °C · seller payout ${snap?.risk.payoutPct ?? 100}%`}
+          tone={snap?.shelf.extraLossDays ? "text-warn" : "text-foreground"} />
         <Stat label="Verified readings" value={`${snap?.totals.sigOk ?? 0}/${snap?.totals.readings ?? 0}`}
           sub={`${snap?.totals.attestOk ?? 0} peer countersignatures`} tone="text-ok" />
       </section>
@@ -100,6 +107,21 @@ export function Dashboard({ container }: { container: string }) {
               );
             })}
           </ul>
+        </div>
+      </section>
+
+      <section className="grid lg:grid-cols-2 gap-5">
+        <div className="panel p-4">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-medium">Inside the reefer</h2>
+            <span className="text-xs text-slate-500">drag to rotate</span>
+          </div>
+          {snap ? <Container3D snap={snap} /> : <div className="h-[300px]" />}
+        </div>
+        <div className="panel p-4 space-y-4">
+          <h2 className="font-medium">Voyage</h2>
+          {snap ? <RouteMap snap={snap} /> : null}
+          {snap ? <LiveQR snap={snap} /> : null}
         </div>
       </section>
 

@@ -3,10 +3,11 @@ export interface Snapshot {
   container: string;
   limitC: number;
   nodes: { node: string; pubkey: string }[];
-  perNode: { node: string; seq: number; ts: string; t_air: number; t_probe: number; case_c: number; sig_ok: number; chain_ok: number; attested: number }[];
+  perNode: { node: string; seq: number; ts: string; t_air: number; t_probe: number; case_c: number; sig_ok: number; chain_ok: number; attested: number; hash: string }[];
   trusted: { seq: number; ts: string; value: number | null; status: "trusted" | "provisional" | "disagreement"; agreeing: string; outliers: string }[];
   readings: { node: string; seq: number; ts: string; t_air: number; t_probe: number; door: number; lat: number | null; lon: number | null; sig_ok: number; chain_ok: number }[];
   risk: { degreeMinutes: number; minutesAbove: number; maxC: number | null; band: "Good" | "Watch" | "At risk" | "Reject"; payoutPct: number };
+  shelf: { usedPct: number; daysLeftAtMinus18: number; extraLossDays: number };
   position: { lat: number; lon: number; ts: string } | null;
   totals: { readings: number; sigOk: number; chainOk: number; attestations: number; attestOk: number };
   events: { id: number; ts: string; kind: string; node: string | null; detail: string }[];

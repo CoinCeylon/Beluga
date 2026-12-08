@@ -44,6 +44,10 @@ export function SimPanel({ container, control, onChange }: { container: string; 
         </button>
         <button className={btn(!!control?.paused)} onClick={() => set({ paused: !control?.paused })}>{control?.paused ? "▶" : "❚❚"}</button>
       </div>
+      <button className="w-full rounded-lg border border-line px-3 py-2 text-xs text-slate-400 hover:border-bad hover:text-bad"
+        onClick={async () => { if (confirm("Start a new voyage? This clears the demo data for this container.")) { await fetch("/api/sim/reset", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ container }) }); } }}>
+        Start a new voyage (clears demo data)
+      </button>
       <label className="block text-xs text-slate-400">
         Speed: <span className="num">{control?.speed ?? 30}</span> voyage minutes per tick
         <input type="range" min={5} max={240} step={5} value={control?.speed ?? 30} onChange={(e) => set({ speed: Number(e.target.value) })} className="w-full accent-sky-400" />

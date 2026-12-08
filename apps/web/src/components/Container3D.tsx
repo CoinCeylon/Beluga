@@ -1,0 +1,113 @@
+"use client";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
+import { useRef } from "react";
+import { BoxGeometry, type Mesh } from "three";
+import type { Snapshot } from "@/lib/types";
+
+// A 40 ft reefer, roughly to scale (12.0 x 2.3 x 2.5 m inside), scaled down.
+const L = 6, Wd = 1.15, Hh = 1.25;
+const NODE_POS: Record<string, [number, number, number]> = {
+  A: [-L / 2 + 0.5, Hh * 0.75, 0], // evaporator end, return air
+  B: [0, Hh * 0.55, Wd * 0.25], // middle of the load
+  C: [L / 2 - 0.5, Hh * 0.35, -Wd * 0.2], // door end, warmest spot
+};
+
+function colorFor(t: number | undefined, limit: number) {
+  if (t === undefined) return "#475569";
+  const x = Math.max(0, Math.min(1, (t - (limit - 6)) / 10)); // -24 → blue, -14 → red
+  const r = Math.round(56 + x * (248 - 56)), g = Math.round(189 - x * (189 - 113)), b = Math.round(248 - x * (248 - 113));
+  return `rgb(${r},${g},${b})`;
+}
+
+function Node({ id, t, outvoted, silent, limit }: { id: string; t?: number; outvoted: boolean; silent: boolean; limit: number }) {
+  const ref = useRef<Mesh>(null);
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.scale.setScalar(silent ? 1 : 1 + Math.sin(clock.elapsedTime * 3 + id.charCodeAt(0)) * 0.08);
+  });
+  const c = silent ? "#334155" : colorFor(t, limit);
+  return (
+    <group position={NODE_POS[id]}>
+      <mesh ref={ref}>
+        <sphereGeometry args={[0.12, 32, 32]} />
+        <meshStandardMaterial color={c} emissive={c} emissiveIntensity={silent ? 0 : 1.6} />
+      </mesh>
+      {!silent && <pointLight color={c} intensity={1.2} distance={1.6} />}
+      <Html center distanceFactor={7} position={[0, 0.32, 0]}>
+        <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-mono ${outvoted || silent ? "bg-red-500/80 text-white" : "bg-slate-900/80 text-sky-100"}`}>
+          {id} {silent ? "silent" : t !== undefined ? `${t.toFixed(1)}°` : "–"}{outvoted ? " ✗" : ""}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+function Cartons() {
+  const items: [number, number, number][] = [];
+  for (let x = -L / 2 + 0.9; x < L / 2 - 0.5; x += 0.55)
+    for (let z of [-0.28, 0.28]) for (let y = 0.17; y < Hh * 0.7; y += 0.33) items.push([x, y, z]);
+  return (
+    <>
+      {items.map((p, i) => (
+        <mesh key={i} position={p}>
+          <boxGeometry args={[0.48, 0.3, 0.5]} />
+          <meshStandardMaterial color="#c8b48a" roughness={0.9} transparent opacity={0.55} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function Reefer({ doorOpen }: { doorOpen: boolean }) {
+  return (
+    <group>
+      <RoundedBox args={[L, Hh, Wd]} radius={0.04} position={[0, Hh / 2, 0]}>
+        <meshPhysicalMaterial color="#cfe8ff" transparent opacity={0.08} roughness={0.2} metalness={0.1} />
+      </RoundedBox>
+      <lineSegments position={[0, Hh / 2, 0]}>
+        <edgesGeometry args={[new BoxGeometry(L, Hh, Wd)]} />
+        <lineBasicMaterial color="#7dd3fc" transparent opacity={0.6} />
+      </lineSegments>
+      {/* Reefer machinery at the front wall */}
+      <mesh position={[-L / 2 - 0.12, Hh / 2, 0]}>
+        <boxGeometry args={[0.22, Hh * 0.95, Wd * 0.95]} />
+        <meshStandardMaterial color="#e2e8f0" metalness={0.4} roughness={0.4} />
+      </mesh>
+      {/* Doors swing open on a door event */}
+      <group position={[L / 2, Hh / 2, Wd / 2]} rotation={[0, doorOpen ? 1.6 : 0, 0]}>
+        <mesh position={[0, 0, -Wd / 4]}>
+          <boxGeometry args={[0.03, Hh * 0.98, Wd / 2]} />
+          <meshStandardMaterial color={doorOpen ? "#fbbf24" : "#94a3b8"} transparent opacity={0.7} />
+        </mesh>
+      </group>
+      <group position={[L / 2, Hh / 2, -Wd / 2]} rotation={[0, doorOpen ? -1.6 : 0, 0]}>
+        <mesh position={[0, 0, Wd / 4]}>
+          <boxGeometry args={[0.03, Hh * 0.98, Wd / 2]} />
+          <meshStandardMaterial color={doorOpen ? "#fbbf24" : "#94a3b8"} transparent opacity={0.7} />
+        </mesh>
+      </group>
+      <Cartons />
+    </group>
+  );
+}
+
+export default function Container3D({ snap }: { snap: Snapshot }) {
+  const latest = snap.trusted.at(-1);
+  const lastDoor = snap.readings.filter((r) => r.node === "A").at(-1)?.door === 1;
+  return (
+    <div className="h-[300px] md:h-[340px] w-full rounded-lg overflow-hidden bg-gradient-to-b from-[#0a1626] to-[#050b14]">
+      <Canvas camera={{ position: [3.6, 2.2, 3.9], fov: 42 }} dpr={[1, 2]}>
+        <ambientLight intensity={0.5} />
+        <directionalLight position={[5, 8, 5]} intensity={1.1} />
+        <gridHelper args={[14, 28, "#1c2f4a", "#10203a"]} />
+        <Reefer doorOpen={lastDoor} />
+        {["A", "B", "C"].map((n) => {
+          const p = snap.perNode.find((x) => x.node === n);
+          const silent = !p || (!!latest && p.seq < latest.seq - 1);
+          return <Node key={n} id={n} t={p?.t_air} limit={snap.limitC} silent={silent} outvoted={!!latest?.outliers.includes(n)} />;
+        })}
+        <OrbitControls autoRotate autoRotateSpeed={0.6} enablePan={false} minDistance={3} maxDistance={12} target={[0, 0.5, 0]} />
+      </Canvas>
+    </div>
+  );
+}

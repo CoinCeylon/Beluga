@@ -17,7 +17,8 @@ Built for UniHack 2026 (CoinCeylon). Testnet only.
 | Cardano escrow (Aiken): 2-of-3 node signatures checked on-chain, 15 tests | Working |
 | Agreement, fingerprint (passkey) handovers, report hashes, node-signed voyage summary, settlement | Working |
 | Preprod transactions (lock, settle, reclaim, handover anchors) via Mesh + Koios | Written, testing on Preprod |
-| 3D container view, route map, QR scan | Planned |
+| 3D reefer view, offline route map, dynamic QR with a public check page | Working |
+| Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof | Planned |
 
 ## About the sensors
@@ -79,6 +80,10 @@ Canonical JSON: keys sorted, no whitespace, UTF-8.
 ## Quality risk
 
 Degree-minutes above −18 °C on the trusted series, banded Good / Watch / At risk / Reject, mapping to 100 / 95 / 70 / 0 % seller payout. Thresholds are in `packages/core/src/risk.ts` and are demo values to be agreed per contract.
+
+## Shelf-life forecast
+
+Each hour at temperature T uses up 1 / HQL(T) of the product's high-quality life (the time-temperature tolerance approach for frozen food). HQL values are demo figures in `packages/core/src/shelflife.ts`, to be replaced with the buyer's specification.
 
 ## License
 

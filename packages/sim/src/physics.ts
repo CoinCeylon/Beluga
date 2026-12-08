@@ -9,6 +9,7 @@ export interface Control {
   offline: boolean;
   paused: boolean;
   speed: number; // voyage minutes per tick
+  reset?: number; // changes when the app starts a new voyage
 }
 
 export const DEFAULT_CONTROL: Control = { scenario: "normal", fault: "none", offline: false, paused: false, speed: 30 };
