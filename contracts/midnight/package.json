@@ -6,9 +6,22 @@
   "license": "Apache-2.0",
   "scripts": {
     "compile": "compact compile src/beluga.compact src/managed/beluga",
-    "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",
+    "proof-server": "docker run --rm -p 6300:6300 midnightntwrk/proof-server:9.0.2",
+    "address": "node --experimental-strip-types --no-warnings src/deploy/address.ts",
+    "dust": "node --experimental-strip-types --no-warnings src/deploy/dust.ts"
   },
   "dependencies": {
-    "@midnight-ntwrk/compact-runtime": "0.22.0"
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
+    "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-level-private-state-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-node-zk-config-provider": "5.0.1",
+    "@midnight-ntwrk/midnight-js-protocol": "5.0.1",
+    "@midnight-ntwrk/midnight-js-types": "5.0.1",
+    "@midnightntwrk/wallet-sdk": "2.0.1",
+    "rxjs": "^7.8.2",
+    "ws": "^8.23.1"
   }
 }
