@@ -95,6 +95,17 @@ contracts/midnight  Midnight compliance contract (planned)
 infra            Optional MQTT broker
 ```
 
+## Evidence pack
+
+`GET /api/evidence/<container>` (the "Download evidence pack" button on the shipment page) returns every signed reading, countersignature, summary signature, handover report and escrow transaction in one JSON file. Anyone can re-check it without trusting the Beluga server:
+
+```bash
+pnpm verify-evidence beluga-evidence-MSKU1234567.json            # signatures, hash chains, 2-of-3 summary, report hashes
+pnpm verify-evidence beluga-evidence-MSKU1234567.json --online   # also matches the anchors, lock and settle on Cardano Preprod
+```
+
+Change one temperature in the file and the signature, hash-chain and summary checks fail.
+
 ## Reading format
 
 ```json

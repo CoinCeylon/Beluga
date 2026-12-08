@@ -3,8 +3,11 @@
   "private": true,
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
+    "verify-evidence": "node --experimental-strip-types --no-warnings packages/chain/src/verify-evidence.ts",
     "dev": "pnpm --filter @beluga/web dev",
     "build": "pnpm --filter @beluga/web build",
     "sim": "pnpm --filter @beluga/sim start",

@@ -7,3 +7,4 @@ export * from "./plutus.ts";
 export * from "./summary.ts";
 export * from "./route.ts";
 export * from "./shelflife.ts";
+export * from "./evidence.ts";
