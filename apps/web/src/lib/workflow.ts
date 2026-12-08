@@ -1,0 +1,194 @@
+import "server-only";
+import { blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, summaryMessage, type NodeId, type VoyageSummary } from "@beluga/core";
+import { db } from "./db";
+import { chain, chainEnabled, mnemonic, walletInfo } from "./chainctx";
+import { containerSnapshot } from "./queries";
+import { STAGES, type Role, type StageId } from "./roles";
+
+type Row = Record<string, unknown>;
+const now = () => new Date().toISOString();
+const DAY = 86400000;
+
+export const DEFAULT_BANDS = [
+  { maxDegreeMinutes: 30, sellerPct: 100 },
+  { maxDegreeMinutes: 180, sellerPct: 95 },
+  { maxDegreeMinutes: 600, sellerPct: 70 },
+];
+
+function event(container: string, kind: string, detail: string, node: string | null = null) {
+  db.prepare("INSERT INTO events (container, ts, kind, node, detail, created_at) VALUES (?,?,?,?,?,?)").run(container, now(), kind, node, detail, now());
+}
+
+export async function shipment(container: string) {
+  const a = db.prepare("SELECT * FROM agreements WHERE container=?").get(container) as Row | undefined;
+  const hs = db.prepare("SELECT * FROM handovers WHERE container=? ORDER BY id").all(container) as Row[];
+  const s = db.prepare("SELECT * FROM summaries WHERE container=?").get(container) as Row | undefined;
+  const wallets = chainEnabled()
+    ? Object.fromEntries(await Promise.all((["buyer", "seller", "forwarder"] as const).map(async (r) => [r, await walletInfo(r).catch(() => null)])))
+    : null;
+  return {
+    container,
+    chainEnabled: chainEnabled(),
+    wallets,
+    agreement: a ? { ...a, terms: JSON.parse(a.terms as string), settle: a.settle_json ? JSON.parse(a.settle_json as string) : null } : null,
+    handovers: STAGES.map((st) => {
+      const h = hs.find((x) => x.stage === st.id);
+      return { ...st, report: h?.report ? JSON.parse(h.report as string) : null, report_hash: h?.report_hash ?? null, from_at: h?.from_at ?? null, to_at: h?.to_at ?? null, anchor_tx: h?.anchor_tx ?? null };
+    }),
+    summary: s ? { ...JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
+  };
+}
+
+export async function createAgreement(container: string, amountAda: number) {
+  if (db.prepare("SELECT 1 FROM agreements WHERE container=?").get(container)) throw new Error("Agreement already exists");
+  const nodes = db.prepare("SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node").all(container) as Row[];
+  if (nodes.length !== 3) throw new Error("Start the container's nodes first, so their keys go into the terms");
+  const [buyer, seller, forwarder] = await Promise.all([walletInfo("buyer"), walletInfo("seller"), walletInfo("forwarder")]);
+  const t0 = Date.now();
+  const terms = {
+    container,
+    product: "Frozen yellowfin tuna loins, 18 t",
+    route: "Colombo (LKCMB) → Rotterdam (NLRTM)",
+    limitC: -18,
+    buyer: buyer?.pkh ?? "", seller: seller?.pkh ?? "", forwarder: forwarder?.pkh ?? "",
+    nodeKeys: nodes.map((n) => n.pubkey as string),
+    bands: DEFAULT_BANDS,
+    deadline: t0 + 30 * DAY,
+    reclaimAfter: t0 + 45 * DAY,
+  };
+  db.prepare("INSERT INTO agreements (container, terms, amount_lovelace, seller_at, created_at) VALUES (?,?,?,?,?)")
+    .run(container, JSON.stringify(terms), Math.round(amountAda * 1e6), now(), now());
+  event(container, "agreement", "Seller proposed the shipment terms and confirmed with fingerprint.");
+}
+
+export function signAgreement(container: string, role: "forwarder" | "buyer") {
+  const col = role === "forwarder" ? "forwarder_at" : "buyer_at";
+  const r = db.prepare(`UPDATE agreements SET ${col}=? WHERE container=? AND ${col} IS NULL`).run(now(), container);
+  if (!r.changes) throw new Error("Nothing to sign");
+  event(container, "agreement", `${role === "buyer" ? "Buyer" : "Forwarder"} signed the terms with fingerprint.`);
+}
+
+function agreementRow(container: string) {
+  const a = db.prepare("SELECT * FROM agreements WHERE container=?").get(container) as Row | undefined;
+  if (!a) throw new Error("No agreement yet");
+  return a;
+}
+
+export async function lockFunds(container: string) {
+  const a = agreementRow(container);
+  if (!a.forwarder_at || !a.buyer_at) throw new Error("All three parties must sign first");
+  if (a.lock_tx) throw new Error("Already locked");
+  const terms = JSON.parse(a.terms as string);
+  let tx = "offline";
+  if (chainEnabled()) {
+    const c = await chain();
+    const res = await c.lock(mnemonic("buyer")!, terms, Number(a.amount_lovelace));
+    tx = res.txHash;
+  }
+  db.prepare("UPDATE agreements SET lock_tx=? WHERE container=?").run(tx, container);
+  event(container, "escrow_locked", `Buyer locked ${Number(a.amount_lovelace) / 1e6} tADA in the escrow${tx === "offline" ? " (chain off)" : ""}.`);
+  return tx;
+}
+
+export async function confirmHandover(container: string, stage: StageId, role: Role) {
+  const st = STAGES.find((s) => s.id === stage);
+  if (!st) throw new Error("Unknown stage");
+  if (role !== st.from && role !== st.to) throw new Error(`The ${role} is not part of this handover`);
+  db.prepare("INSERT OR IGNORE INTO handovers (container, stage, from_role, to_role, created_at) VALUES (?,?,?,?,?)").run(container, stage, st.from, st.to, now());
+  let h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row & { id: number };
+  if (!h.report) {
+    // Freeze the evidence at the moment of the first confirmation.
+    const snap = containerSnapshot(container, 5);
+    const rows = db.prepare("SELECT seq, node, hash FROM readings WHERE container=? AND sig_ok=1").all(container) as { seq: number; node: string; hash: string }[];
+    const last = snap.trusted.at(-1);
+    const report = {
+      container, stage, label: st.label, at: now(),
+      voyage_time: last?.ts ?? null, trusted_temp_c: last?.value ?? null, quality_band: snap.risk.band,
+      degree_minutes: snap.risk.degreeMinutes, readings: rows.length,
+      readings_root: rows.length ? (await import("@beluga/core")).readingsRoot(rows) : null,
+      position: snap.position,
+    };
+    const hash = blake2b256Hex(canonicalBytes(report));
+    db.prepare("UPDATE handovers SET report=?, report_hash=? WHERE id=?").run(JSON.stringify(report), hash, h.id);
+  }
+  const col = role === st.from ? "from_at" : "to_at";
+  db.prepare(`UPDATE handovers SET ${col}=COALESCE(${col}, ?) WHERE id=?`).run(now(), h.id);
+  if (st.from === st.to) db.prepare("UPDATE handovers SET to_at=COALESCE(to_at, from_at) WHERE id=?").run(h.id);
+  h = db.prepare("SELECT * FROM handovers WHERE id=?").get(h.id) as Row & { id: number };
+  event(container, "handover", `${st.label}: ${role} confirmed with fingerprint.`);
+
+  if (h.from_at && h.to_at && !h.anchor_tx) {
+    let tx = "offline";
+    if (chainEnabled()) {
+      const c = await chain();
+      // The receiving party anchors; in the demo the buyer's wallet sponsors fees.
+      tx = (await c.anchor(mnemonic("buyer")!, { action: "handover", container, stage, report_hash: h.report_hash as string })).txHash;
+    }
+    db.prepare("UPDATE handovers SET anchor_tx=? WHERE id=?").run(tx, h.id);
+    event(container, "handover_anchored", `${st.label}: report hash ${String(h.report_hash).slice(0, 12)}… anchored on Cardano${tx === "offline" ? " (chain off)" : ""}.`);
+  }
+}
+
+/** Server's view of the summary; nodes recompute it themselves before signing. */
+export function computeSummary(container: string, upToSeq: number): VoyageSummary {
+  const rows = db.prepare("SELECT node, seq, ts, t_air AS t_air_c, hash FROM readings WHERE container=? AND sig_ok=1 AND seq<=? ORDER BY seq, node").all(container, upToSeq) as unknown as { node: NodeId; seq: number; ts: string; t_air_c: number; hash: string }[];
+  return voyageSummary(container, rows);
+}
+
+export function requestSummary(container: string) {
+  // Cover only complete time steps (all three nodes reported, or the step is older than the latest).
+  const top = db.prepare("SELECT MAX(seq) AS m FROM readings WHERE container=?").get(container) as { m: number | null };
+  const upToSeq = Math.max(0, (top.m ?? 0) - 1);
+  const s = computeSummary(container, upToSeq);
+  db.prepare("INSERT INTO summaries (container, summary, sigs, created_at) VALUES (?,?,?,?) ON CONFLICT(container) DO UPDATE SET summary=excluded.summary, sigs='[]', created_at=excluded.created_at")
+    .run(container, JSON.stringify({ ...s, upToSeq }), "[]", now());
+  event(container, "summary_requested", `Voyage closed. Asked the nodes to sign the summary (${s.degreeMinutes} degree-minutes over, ${s.count} readings).`);
+  return s;
+}
+
+export function pendingSummary(container: string) {
+  const s = db.prepare("SELECT summary, sigs FROM summaries WHERE container=?").get(container) as Row | undefined;
+  if (!s) return null;
+  const { upToSeq, ...summary } = JSON.parse(s.summary as string) as VoyageSummary & { upToSeq: number };
+  return s ? { summary, upToSeq, sigs: JSON.parse(s.sigs as string) as { node: string; keyIndex: number; signature: string }[] } : null;
+}
+
+export function addSummarySig(container: string, node: string, signature: string) {
+  const p = pendingSummary(container);
+  if (!p) throw new Error("No summary pending");
+  const nodes = db.prepare("SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node").all(container) as Row[];
+  const keyIndex = nodes.findIndex((n) => n.node === node);
+  if (keyIndex < 0) throw new Error("Unknown node");
+  if (!verifyHex(signature, summaryMessage(p.summary), nodes[keyIndex].pubkey as string)) throw new Error("Bad summary signature");
+  if (p.sigs.some((x) => x.node === node)) return;
+  p.sigs.push({ node, keyIndex, signature });
+  db.prepare("UPDATE summaries SET sigs=? WHERE container=?").run(JSON.stringify(p.sigs), container);
+  event(container, "summary_signed", `Node ${node} checked the summary against its own log and signed it.`, node);
+}
+
+export async function settleEscrow(container: string) {
+  const a = agreementRow(container);
+  if (!a.lock_tx) throw new Error("Funds are not locked");
+  if (a.settle_tx) throw new Error("Already settled");
+  const p = pendingSummary(container);
+  if (!p || p.sigs.length < 2) throw new Error("Need at least 2 node signatures on the summary");
+  const terms = JSON.parse(a.terms as string);
+  const { sellerPct } = await chain();
+  const pct = sellerPct(terms.bands, p.summary.degreeMinutes);
+  let tx = "offline";
+  if (chainEnabled() && a.lock_tx !== "offline") {
+    const c = await chain();
+    const [buyer, seller] = await Promise.all([walletInfo("buyer"), walletInfo("seller")]);
+    const res = await c.settle({
+      signerWords: mnemonic("buyer")!, signerRole: "buyer", terms, escrow: { txHash: a.lock_tx as string, outputIndex: 0 },
+      summary: p.summary, sigs: p.sigs.map((s) => ({ keyIndex: s.keyIndex, signature: s.signature })),
+      buyerAddress: buyer!.address, sellerAddress: seller!.address,
+    });
+    tx = res.txHash;
+  }
+  const amount = Number(a.amount_lovelace);
+  const settle = { pct, seller_ada: (amount * pct) / 100 / 1e6, buyer_ada: (amount * (100 - pct)) / 100 / 1e6, nodes: p.sigs.map((s) => s.node).join("") };
+  db.prepare("UPDATE agreements SET settle_tx=?, settle_json=? WHERE container=?").run(tx, JSON.stringify(settle), container);
+  event(container, "escrow_settled", `Escrow settled: ${pct}% (${settle.seller_ada} tADA) to the seller, ${settle.buyer_ada} tADA back to the buyer.`);
+  return tx;
+}

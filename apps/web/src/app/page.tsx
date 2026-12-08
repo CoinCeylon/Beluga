@@ -1,5 +1,6 @@
 import { Dashboard } from "@/components/Dashboard";
+import { Nav } from "@/components/Nav";
 
 export default function Home() {
-  return <Dashboard container="MSKU1234567" />;
+  return (<><Nav active="live" /><Dashboard container="MSKU1234567" /></>);
 }

@@ -37,6 +37,24 @@ function open() {
       id INTEGER PRIMARY KEY AUTOINCREMENT, container TEXT NOT NULL, ts TEXT NOT NULL,
       kind TEXT NOT NULL, node TEXT, detail TEXT, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS passkeys (
+      id TEXT PRIMARY KEY, role TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL,
+      transports TEXT, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS agreements (
+      container TEXT PRIMARY KEY, terms TEXT NOT NULL, amount_lovelace INTEGER NOT NULL,
+      seller_at TEXT, forwarder_at TEXT, buyer_at TEXT,
+      lock_tx TEXT, settle_tx TEXT, settle_json TEXT, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS handovers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, container TEXT NOT NULL, stage TEXT NOT NULL,
+      from_role TEXT NOT NULL, to_role TEXT NOT NULL, report TEXT, report_hash TEXT,
+      from_at TEXT, to_at TEXT, anchor_tx TEXT, created_at TEXT NOT NULL,
+      UNIQUE (container, stage)
+    );
+    CREATE TABLE IF NOT EXISTS summaries (
+      container TEXT PRIMARY KEY, summary TEXT NOT NULL, sigs TEXT NOT NULL, created_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS control (
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );

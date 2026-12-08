@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } fr
 import { join } from "node:path";
 import {
   GENESIS_PREV, NODE_IDS, newSecretKeyHex, publicKeyHex, readingHash, signReading, signAttestation,
-  type Attestation, type NodeId, type Reading,
+  voyageSummary, summaryMessage, signHex, canonicalize,
+  type Attestation, type NodeId, type Reading, type VoyageSummary,
 } from "@beluga/core";
 import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
 import { positionAt, VOYAGE_DAYS } from "./route.ts";
@@ -62,8 +63,41 @@ async function pollControl() {
   } catch { /* keep last control */ }
 }
 
+// End of voyage: each node recomputes the summary from its own log and signs it only if it matches.
+const signedSummaries = new Set<string>();
+const warned = new Set<string>();
+async function signSummaryIfAsked() {
+  try {
+    const res = await fetch(`${BASE}/api/summary?container=${CONTAINER}`);
+    const pending = (await res.json()) as { summary: VoyageSummary; upToSeq: number; sigs: { node: string }[] } | null;
+    if (!pending) return;
+    const key = canonicalize(pending.summary);
+    if (signedSummaries.has(key)) return;
+    const log: Reading[] = existsSync(logFile)
+      ? readFileSync(logFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+      : [];
+    const mine = voyageSummary(CONTAINER, log.filter((r) => r.seq <= pending.upToSeq).map((r) => ({ node: r.node, seq: r.seq, ts: r.ts, t_air_c: r.t_air_c, hash: readingHash(r) })));
+    if (canonicalize(mine) !== key) {
+      if (!warned.has(key)) console.error("summary does not match this node's log, not signing", { server: pending.summary, mine });
+      warned.add(key);
+      return;
+    }
+    const msg = summaryMessage(mine);
+    for (const node of NODE_IDS) {
+      if (node === "C" && control.fault === "dead") continue;
+      if (pending.sigs.some((x) => x.node === node)) continue;
+      await post("/api/summary", { container: CONTAINER, node, signature: signHex(msg, keys[node]) });
+      console.log(`node ${node} signed the voyage summary`);
+    }
+    signedSummaries.add(key);
+  } catch (e) {
+    console.error("summary signing failed:", (e as Error).message);
+  }
+}
+
 async function tick() {
   await pollControl();
+  await signSummaryIfAsked();
   if (control.paused) return;
   if (state.minutes >= VOYAGE_DAYS * 24 * 60) return; // arrived
   const minutes = Math.max(1, Math.min(control.speed, 240));

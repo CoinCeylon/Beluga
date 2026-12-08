@@ -14,8 +14,9 @@ Built for UniHack 2026 (CoinCeylon). Testnet only.
 | 2-of-3 agreement, tamper and dead-node detection | Working |
 | Offline buffering at sea with catch-up at port | Working |
 | Live dashboard, evidence log, quality-risk score, payout band | Working |
-| Cardano escrow (Aiken) on Preprod | In progress |
-| Agreement and passkey handover sign-off | In progress |
+| Cardano escrow (Aiken): 2-of-3 node signatures checked on-chain, 15 tests | Working |
+| Agreement, fingerprint (passkey) handovers, report hashes, node-signed voyage summary, settlement | Working |
+| Preprod transactions (lock, settle, reclaim, handover anchors) via Mesh + Koios | Written, testing on Preprod |
 | 3D container view, route map, QR scan | Planned |
 | Midnight compliance proof | Planned |
 
@@ -37,6 +38,12 @@ Use the **Demo control** panel to open the door, fail the compressor, tamper wit
 
 Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with `MQTT_URL=mqtt://localhost:1883`.
 
+### Cardano Preprod
+
+Without wallets the app still runs the whole flow and labels steps "not on chain". To send real Preprod transactions, put three demo wallets in `.env` at the repo root (`BUYER_MNEMONIC`, `SELLER_MNEMONIC`, `FORWARDER_MNEMONIC`; testnet only) and fund the buyer from the [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). `pnpm --filter @beluga/chain cli wallets` prints the addresses and balances.
+
+Fingerprint sign-off uses passkeys (WebAuthn), which browsers allow on `localhost` or over HTTPS.
+
 ### Windows
 
 Everything except the Midnight compiler runs natively in PowerShell.
@@ -50,7 +57,8 @@ Everything except the Midnight compiler runs natively in PowerShell.
 ## Layout
 
 ```
-apps/web         Next.js app: ingest API, dashboard, (soon) agreements, handovers, settlement
+apps/web         Next.js app: ingest API, live dashboard, shipment flow (agreement, handovers, settlement)
+packages/chain   Cardano Preprod transactions for the escrow (Mesh + Koios)
 packages/core    Canonical JSON, ed25519, blake2b, 2-of-3 agreement, risk scoring (shared)
 packages/sim     Simulator for the three in-container nodes
 contracts/aiken  Cardano escrow (in progress)
