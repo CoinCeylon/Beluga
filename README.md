@@ -115,6 +115,10 @@ Each hour at temperature T uses up 1 / HQL(T) of the product's high-quality life
 
 See [docs/ADOPTION.md](docs/ADOPTION.md).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, commit and pull request workflow.
+
 ## License
 
 Apache 2.0. See [LICENSE](LICENSE).

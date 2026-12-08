@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests (core, sim, chain, Midnight circuit)
+        run: pnpm test
+      - name: Type-check web app
+        run: pnpm --filter @beluga/web typecheck
+
+  aiken:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/aiken
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.24
+      - name: Validator tests
+        run: aiken check
+      - name: plutus.json is up to date
+        run: |
+          aiken build
+          git diff --exit-code plutus.json
