@@ -48,3 +48,15 @@ test("risk bands from degree-minutes", () => {
   assert.equal(bad.degreeMinutes, 480);
   assert.equal(bad.band, "At risk");
 });
+
+import { summaryMessage } from "./plutus.ts";
+import { bytesToHex, blake2b256Hex } from "./crypto.ts";
+
+test("summary CBOR matches the Aiken test vector", () => {
+  const msg = summaryMessage({
+    container: "MSKU1234567",
+    readingsRoot: blake2b256Hex(new TextEncoder().encode("demo")),
+    degreeMinutes: 120, maxTempCenti: -1650, count: 1008,
+  });
+  assert.equal(bytesToHex(msg), "d8799f4b4d534b55313233343536375820ed12e5be646834f46b3e5a24ce5b96b06ffaa2f8af6313cb6e4693af4655d08f18783906711903f0ff");
+});
