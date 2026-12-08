@@ -25,7 +25,7 @@ For this hackathon the three in-container nodes are **simulated** (`packages/sim
 
 ## Run it
 
-Requires Node.js 22.5 or newer and pnpm.
+Requires Node.js 22.12 or newer (22 LTS or 24) and pnpm. No VPS is needed: everything runs on one laptop, and Cardano Preprod is reached through Koios, which needs no API key.
 
 ```bash
 pnpm install
@@ -36,6 +36,16 @@ pnpm sim          # in a second terminal: three simulated nodes
 Use the **Demo control** panel to open the door, fail the compressor, tamper with or kill a node, or lose signal at sea.
 
 Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with `MQTT_URL=mqtt://localhost:1883`.
+
+### Windows
+
+Everything except the Midnight compiler runs natively in PowerShell.
+
+1. Install Node.js 22 LTS or 24 from nodejs.org, then check `node -v`.
+2. `npm install -g pnpm`
+3. `pnpm install`, then `pnpm dev` and `pnpm sim` in two terminals.
+4. Aiken (Cardano contract): `npm install -g @aiken-lang/aiken`, then `cd contracts/aiken` and `aiken check`.
+5. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
 
 ## Layout
 
