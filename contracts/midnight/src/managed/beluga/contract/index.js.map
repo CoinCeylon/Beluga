@@ -1,8 +1,8 @@
 {
   "version": 3,
   "file": "index.js",
-  "sourceRoot": "../../../../",
-  "sources": ["src/beluga.compact", "compiler/standard-library.compact"],
+  "sourceRoot": "",
+  "sources": ["src/beluga.compact", "compiler/zkir-v3-library.compact"],
   "names": [],
   "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAYA;;;;;;;;;;;;;;;;MAYA,AAAA,cAWC;;;;;cAX6B,eAAwB;cAAE,UAAkB;;;;;;;;;;;;;;;;;;;;;;;;;yCAA5C,eAAwB,+BAAE,UAAkB;;;;;;;;;sDAA5C,eAAwB;sDAAE,UAAkB;;;;OAWzE;;;;GACA;EAxBD;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;IAKA;;;;;;;;;;yEAA0D;IAC1D;;;;;;;;;yEAA8B;;;;;;;GAkB7B;ECpCD,AAAA,oBAAA,SAAA;;uDAAA;uDAAA;;;EDqBA,AAAA,gBAA8C;;0DAA9C,aAA8C;;;;;;;;;;;;;;GAAA;EAC9C,AAAA,YAA+B;;0DAA/B,SAA+B;;;;;;;;;;;;;;GAAA;EAE/B,AAAA,uBAWC,4BAX6B,eAAwB,EAAE,UAAkB;;UAClE,UAA0B;;;4DAChC,GAEC,EAFD,GAEC;;oDADQ,GAAC,IAAI,UAAQ;;mCADtB,GAEC;;;yBAFe,UAAQ;UAGlB,YAA0E,4BAAtB,UAAQ;;;UAC5D,KAA0B,GAAX,YAAU;qDACvB;;;;;;;;;;;4KAAwB,KAAG;;;;0HAAX;;IACxB;;;;;;;;;;2HAAwB,KAAG;;;2HAAW,eAAa;;;wEAAnC;UAChB,KAAM;IAAN;;;;;;;;;;6FAAA,KAAM;;;;wEAAA;;GAEP;;;;;;;;;;;;;;;;;;;;IAlBD;;;;;uCAAA;;;;;;;;;;;;;;;;4GAA0D;;;;;;uCAA1D;;;;;;;;;;;;4GAA0D;;;;;;;;;;;;;;uCAA1D;;;;;;;;;;;;;;;4GAA0D;;;;;;;;;;;;;;uCAA1D;;;;;;;;;;;;;;;;;4GAA0D;;;;;;;;;KAAA;IAC1D;qCAAA;;;;;;;;;;;0GAA8B;KAAA;;;;;;;;;;;;;;;;;;;;"
 }
