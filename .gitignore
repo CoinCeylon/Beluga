@@ -14,3 +14,4 @@ contracts/aiken/**/build/
 contracts/aiken/**/artifacts/
 apps/web/AGENTS.md
 apps/web/CLAUDE.md
+packages/*/data/
