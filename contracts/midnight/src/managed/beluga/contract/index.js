@@ -488,7 +488,9 @@ const _dummyContract = new Contract({
   batchReadings: (...args) => undefined, batchSalt: (...args) => undefined
 });
 export const pureCircuits = {};
-export const expectedVk = {};
+export const expectedVk = {
+  'proveCompliant': 'b60270df7af18925ac53e43870d04cc88afd33fab5b5a07efa960322a34525a2',
+};
 
 export const circuitSignatures = {
   'proveCompliant': {pure: false, provable: true, argumentTypes: [{tag: 'Bytes', length: 32}, {tag: 'Uint', maxval: '65535'}], resultType: {tag: 'Tuple', types: []}},

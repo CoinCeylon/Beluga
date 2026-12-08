@@ -21,21 +21,39 @@
     },
     "index.js": {
       "type": "file",
-      "size": 30454,
-      "hash": "0679856a8e9b76e565d3dd6c9851993690db813b1615343a6c464945e6f02026"
+      "size": 30543,
+      "hash": "86e377c7a57de191e968745af32b0ae4f55c27e56d1b19bbc31582726573f14b"
     },
     "index.js.map": {
       "type": "file",
-      "size": 1221,
-      "hash": "b20a154486a76fd5d24d264e797901339c43da3b1e3d8981b28b540303f55f5d"
+      "size": 1223,
+      "hash": "f699b0ed529f9f3ab33f298ddc078dc67e956296b541d2ce03c07ddcf2e07308"
     }
   },
   "zkir": {
     "type": "directory",
+    "proveCompliant.bzkir": {
+      "type": "file",
+      "size": 2073,
+      "hash": "6290306b21b04385013fc56a3c68e2fc432ee8ebb91213093d19e7e965ac97c0"
+    },
     "proveCompliant.zkir": {
       "type": "file",
       "size": 8100,
       "hash": "9b276a59e37032731fe8543b00a14b3de3a6fa88e07df3d617c9fbbed5527194"
+    }
+  },
+  "keys": {
+    "type": "directory",
+    "proveCompliant.prover": {
+      "type": "file",
+      "size": 11278633,
+      "hash": "059cd5cf5e9a763958e3a8392e7089d193639bcdc6aa56ac18fa77521dd4acbd"
+    },
+    "proveCompliant.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "b60270df7af18925ac53e43870d04cc88afd33fab5b5a07efa960322a34525a2"
     }
   }
 }
