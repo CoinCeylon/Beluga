@@ -43,6 +43,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
     return Response.json(await shipment(id));
   } catch (e) {
+    console.error(`shipment ${id} ${body.action} by ${body.role}:`, (e as Error).message);
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }

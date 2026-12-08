@@ -122,7 +122,7 @@ export function Shipment({ container }: { container: string }) {
                 </div>
                 <p className="text-xs text-slate-500">{PARTIES[h.from].name}{h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ""}{h.from_at ? " · handed over" : ""}{h.to_at && h.from !== h.to ? " · received" : ""}</p>
                 {h.report && (
-                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx && <TxLink tx={h.anchor_tx} />}</p>
+                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : h.from_at && h.to_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
                 )}
               </li>
             );
