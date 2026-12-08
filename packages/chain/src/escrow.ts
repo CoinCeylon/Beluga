@@ -14,7 +14,8 @@ export const EXPLORER = "https://preprod.cardanoscan.io/transaction/";
 
 export function provider() {
   const token = process.env.KOIOS_TOKEN;
-  return token ? new KoiosProvider("preprod", token) : new KoiosProvider("https://preprod.koios.rest/api/v1");
+  // No token: Koios public tier. (Passing a URL makes Mesh send "Bearer undefined", which Koios rejects.)
+  return new KoiosProvider("preprod", (token || undefined) as string);
 }
 
 export type Role = "buyer" | "seller" | "forwarder";
