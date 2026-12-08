@@ -1,0 +1,36 @@
+// Beluga compliance proof on Midnight.
+//
+// A buyer or insurer learns that every reading in an hourly batch stayed at or
+// below the agreed limit, without seeing the readings themselves. Only a
+// commitment to the batch is published.
+//
+// Temperatures are encoded as Uint<16>: enc = round((t_c + 60) * 10), so
+// -18.0 °C -> 420 and -22.4 °C -> 376.
+//
+// Status: written against Compact language 0.29 (compiler toolchain 0.37.0).
+// NOT compiled yet: compile in WSL 2 with `compact compile src/beluga.compact src/managed/beluga`.
+
+pragma language_version 0.29;
+
+import CompactStandardLibrary;
+
+// commitment of a proven batch -> container id hash
+export ledger compliantBatches: Map<Bytes<32>, Bytes<32>>;
+export ledger proofs: Counter;
+
+// Private inputs, supplied by the node (or the prover it trusts) and never published.
+witness batchReadings(): Vector<12, Uint<16>>;
+witness batchSalt(): Bytes<32>;
+
+export circuit proveCompliant(containerHash: Bytes<32>, limitEnc: Uint<16>): [] {
+  const readings = batchReadings();
+  for (const r of readings) {
+    assert(r <= limitEnc, "A reading in this batch is above the limit");
+  }
+  const commitment = persistentCommit<Vector<12, Uint<16>>>(readings, batchSalt());
+  const key = disclose(commitment);
+  assert(!compliantBatches.member(key), "Batch already proven");
+  compliantBatches.insert(key, disclose(containerHash));
+  proofs.increment(1);
+  return [];
+}
