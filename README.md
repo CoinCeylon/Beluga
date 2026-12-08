@@ -21,6 +21,30 @@ Built for UniHack 2026 (CoinCeylon). Testnet only.
 | Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof | Planned |
 
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Reefer["Reefer container"]
+    A[Node A] --- B[Node B] --- C[Node C]
+  end
+  Reefer -- "signed, chained,\ncountersigned readings\n(buffered offline at sea)" --> App
+  subgraph App["Beluga app (one laptop or server)"]
+    I[Ingest: verify signatures,\nhash chain, 2-of-3] --> D[(SQLite)]
+    D --> UI[Dashboard, 3D view,\nroute, QR check page]
+    D --> W[Agreement, handovers,\nsettlement]
+  end
+  W -- "fingerprint (passkey)\nper party" --> W
+  W -- "lock, handover hashes,\nsettle with node signatures" --> Cardano[(Cardano Preprod\nAiken escrow)]
+  Reefer -. "voyage summary\nsigned by nodes" .-> Cardano
+  App -. "compliance proof\n(planned)" .-> Midnight[(Midnight)]
+```
+
+1. **Agreement.** Seller proposes terms (product, limit, payout bands, the three node keys). Forwarder and buyer sign with a fingerprint. The buyer locks the payment in the escrow.
+2. **Voyage.** Each node signs every reading, links it to its previous one, and countersigns the other nodes. A reading counts only when two of three agree, so one tampered or broken node is outvoted and flagged.
+3. **Handovers.** At packing, loading and delivery both parties confirm with a fingerprint. The app freezes a report, hashes it, and anchors the hash on Cardano.
+4. **Settlement.** Each node recomputes the voyage summary from its own log and signs it only if it matches. The escrow checks at least two node signatures on-chain and pays the seller by band, refunding the rest to the buyer.
+
 ## About the sensors
 
 For this hackathon the three in-container nodes are **simulated** (`packages/sim`). The simulator runs on a laptop or a Raspberry Pi 4 and produces exactly what real nodes would: ed25519-signed readings, a blake2b hash chain per node, peer countersignatures, and an offline outbox. The production design uses three Raspberry Pis with probes in a self-regulated case; see `docs/`.
@@ -84,6 +108,10 @@ Degree-minutes above −18 °C on the trusted series, banded Good / Watch / At r
 ## Shelf-life forecast
 
 Each hour at temperature T uses up 1 / HQL(T) of the product's high-quality life (the time-temperature tolerance approach for frozen food). HQL values are demo figures in `packages/core/src/shelflife.ts`, to be replaced with the buyer's specification.
+
+## Adoption
+
+See [docs/ADOPTION.md](docs/ADOPTION.md).
 
 ## License
 
