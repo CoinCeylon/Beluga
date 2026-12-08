@@ -81,7 +81,8 @@ Everything except the Midnight compiler runs natively in PowerShell.
 2. `npm install -g pnpm`
 3. `pnpm install`, then `pnpm dev` and `pnpm sim` in two terminals.
 4. Aiken (Cardano contract): `npm install -g @aiken-lang/aiken`, then `cd contracts/aiken` and `aiken check`.
-5. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
+5. **Phone on stage (HTTPS for fingerprints):** install the tunnel once with `winget install --id Cloudflare.cloudflared`. For the demo run `pnpm build`, then `pnpm start` in one terminal, `pnpm sim` in a second and `pnpm tunnel` in a third. Open the `https://….trycloudflare.com` address it prints on the phone. The address changes each time, and passkeys are tied to it, so the first action on a new address asks to set up the fingerprint again.
+6. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
 
 ## Layout
 

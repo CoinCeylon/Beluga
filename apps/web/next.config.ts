@@ -8,6 +8,8 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // Phones reach the dev server through a Cloudflare quick tunnel (HTTPS, needed for passkeys).
+  allowedDevOrigins: ["*.trycloudflare.com"],
   transpilePackages: ["@beluga/core", "@beluga/chain"],
   serverExternalPackages: ["@meshsdk/core"],
   turbopack: {
