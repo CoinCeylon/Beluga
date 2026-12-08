@@ -1,0 +1,67 @@
+# Beluga
+
+**Proof that the fish stayed frozen, and payment that follows the proof.**
+
+Beluga is a cold-chain evidence system for Sri Lankan seafood exported in reefer containers. Three sensor nodes inside the container sign every temperature reading, countersign each other, and chain their readings together. A reading only counts when at least two of the three nodes agree. The resulting record drives a Cardano escrow that pays the seller according to agreed refund bands, and a Midnight proof lets the buyer and insurer check compliance without seeing the raw log.
+
+Built for UniHack 2026 (CoinCeylon). Testnet only.
+
+## Status
+
+| Part | State |
+|---|---|
+| Signed, hash-chained, countersigned readings (3 nodes) | Working |
+| 2-of-3 agreement, tamper and dead-node detection | Working |
+| Offline buffering at sea with catch-up at port | Working |
+| Live dashboard, evidence log, quality-risk score, payout band | Working |
+| Cardano escrow (Aiken) on Preprod | In progress |
+| Agreement and passkey handover sign-off | In progress |
+| 3D container view, route map, QR scan | Planned |
+| Midnight compliance proof | Planned |
+
+## About the sensors
+
+For this hackathon the three in-container nodes are **simulated** (`packages/sim`). The simulator runs on a laptop or a Raspberry Pi 4 and produces exactly what real nodes would: ed25519-signed readings, a blake2b hash chain per node, peer countersignatures, and an offline outbox. The production design uses three Raspberry Pis with probes in a self-regulated case; see `docs/`.
+
+## Run it
+
+Requires Node.js 22.5 or newer and pnpm.
+
+```bash
+pnpm install
+pnpm dev          # app on http://localhost:3000
+pnpm sim          # in a second terminal: three simulated nodes
+```
+
+Use the **Demo control** panel to open the door, fail the compressor, tamper with or kill a node, or lose signal at sea.
+
+Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with `MQTT_URL=mqtt://localhost:1883`.
+
+## Layout
+
+```
+apps/web         Next.js app: ingest API, dashboard, (soon) agreements, handovers, settlement
+packages/core    Canonical JSON, ed25519, blake2b, 2-of-3 agreement, risk scoring (shared)
+packages/sim     Simulator for the three in-container nodes
+contracts/aiken  Cardano escrow (in progress)
+contracts/midnight  Midnight compliance contract (planned)
+infra            Optional MQTT broker
+```
+
+## Reading format
+
+```json
+{ "v": 1, "container": "MSKU1234567", "node": "B", "seq": 10482, "ts": "2026-12-08T09:14:00Z",
+  "t_air_c": -19.4, "t_probe_c": -20.1, "rh": 71.2, "case_c": 12.5, "door": false, "tilt_deg": 1.8,
+  "lat": 10.31, "lon": 66.75, "prev": "<blake2b-256 of previous reading>", "sig": "<ed25519 over canonical JSON without sig>" }
+```
+
+Canonical JSON: keys sorted, no whitespace, UTF-8.
+
+## Quality risk
+
+Degree-minutes above −18 °C on the trusted series, banded Good / Watch / At risk / Reject, mapping to 100 / 95 / 70 / 0 % seller payout. Thresholds are in `packages/core/src/risk.ts` and are demo values to be agreed per contract.
+
+## License
+
+Apache 2.0. See [LICENSE](LICENSE).
