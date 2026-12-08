@@ -51,6 +51,8 @@ flowchart LR
 
 For this hackathon the three in-container nodes are **simulated** (`packages/sim`). The simulator runs on a laptop or a Raspberry Pi 4 and produces exactly what real nodes would: ed25519-signed readings, a blake2b hash chain per node, peer countersignatures, and an offline outbox. The production design uses three Raspberry Pis with probes in a self-regulated case; see `docs/`.
 
+**Real sensors drop in.** The server only checks signatures and hash chains, so a real node can replace a simulated one at any time. On a Raspberry Pi with DS18B20 probes, `HW_NODES="A:ds18b20" pnpm sim` makes node A read a real probe while B and C stay simulated. An ESP32 can also join by sending the same signed payload. Wiring and the payload format: [docs/HARDWARE-NODE.md](docs/HARDWARE-NODE.md).
+
 ## Run it
 
 Requires Node.js 22.12 or newer (22 LTS or 24) and pnpm. No VPS is needed: everything runs on one laptop, and Cardano Preprod is reached through Koios, which needs no API key.
