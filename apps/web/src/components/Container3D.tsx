@@ -1,8 +1,8 @@
 "use client";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
-import { useRef } from "react";
-import { BoxGeometry, type Mesh } from "three";
+import { OrbitControls, RoundedBox } from "@react-three/drei";
+import { useEffect, useMemo, useRef } from "react";
+import { BoxGeometry, CanvasTexture, SRGBColorSpace, type Mesh } from "three";
 import type { Snapshot } from "@/lib/types";
 
 // A 40 ft reefer, roughly to scale (12.0 x 2.3 x 2.5 m inside), scaled down.
@@ -20,6 +20,46 @@ function colorFor(t: number | undefined, limit: number) {
   return `rgb(${r},${g},${b})`;
 }
 
+// Text label drawn on a canvas texture. Drei's <Html> mounts a separate React root per label,
+// and React 19 warns when that root unmounts mid-render, so labels stay inside the three.js scene.
+function Label({ text, alert }: { text: string; alert: boolean }) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 64;
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+  }, []);
+
+  useEffect(() => {
+    const canvas = texture.image as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = "600 30px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    const w = Math.min(canvas.width - 4, ctx.measureText(text).width + 28);
+    const x = (canvas.width - w) / 2;
+    ctx.fillStyle = alert ? "rgba(239,68,68,0.85)" : "rgba(15,23,42,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(x, 8, w, 48, 10);
+    ctx.fill();
+    ctx.fillStyle = alert ? "#ffffff" : "#e0f2fe";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, canvas.width / 2, 33);
+    texture.needsUpdate = true;
+  }, [texture, text, alert]);
+
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  return (
+    <sprite position={[0, 0.34, 0]} scale={[0.8, 0.2, 1]}>
+      <spriteMaterial map={texture} transparent depthTest={false} />
+    </sprite>
+  );
+}
+
 function Node({ id, t, outvoted, silent, limit }: { id: string; t?: number; outvoted: boolean; silent: boolean; limit: number }) {
   const ref = useRef<Mesh>(null);
   useFrame(({ clock }) => {
@@ -32,12 +72,9 @@ function Node({ id, t, outvoted, silent, limit }: { id: string; t?: number; outv
         <sphereGeometry args={[0.12, 32, 32]} />
         <meshStandardMaterial color={c} emissive={c} emissiveIntensity={silent ? 0 : 1.6} />
       </mesh>
-      {!silent && <pointLight color={c} intensity={1.2} distance={1.6} />}
-      <Html center distanceFactor={7} position={[0, 0.32, 0]}>
-        <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-mono ${outvoted || silent ? "bg-red-500/80 text-white" : "bg-slate-900/80 text-sky-100"}`}>
-          {id} {silent ? "silent" : t !== undefined ? `${t.toFixed(1)}°` : "–"}{outvoted ? " ✗" : ""}
-        </div>
-      </Html>
+      {/* Keep the light mounted (intensity 0 when silent): adding or removing a light recompiles every shader. */}
+      <pointLight color={c} intensity={silent ? 0 : 1.2} distance={1.6} />
+      <Label text={`${id} ${silent ? "silent" : t !== undefined ? `${t.toFixed(1)}°` : "–"}${outvoted ? " ✗" : ""}`} alert={outvoted || silent} />
     </group>
   );
 }
