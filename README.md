@@ -6,6 +6,8 @@ Beluga is a cold-chain evidence system for Sri Lankan seafood exported in reefer
 
 Built for UniHack 2026 (CoinCeylon). Testnet only.
 
+Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6ggrdmce78ddfqm7smt6`
+
 ## Status
 
 | Part | State |
@@ -16,7 +18,7 @@ Built for UniHack 2026 (CoinCeylon). Testnet only.
 | Live dashboard, evidence log, quality-risk score, payout band | Working |
 | Cardano escrow (Aiken): 2-of-3 node signatures checked on-chain, 15 tests | Working |
 | Agreement, fingerprint (passkey) handovers, report hashes, node-signed voyage summary, settlement | Working |
-| Preprod transactions (lock, settle, reclaim, handover anchors) via Mesh + Koios | Written, testing on Preprod |
+| Preprod transactions via Mesh + Koios: lock and settle verified on-chain ([lock](https://preprod.cardanoscan.io/transaction/78e8b8844c539cdf0215b278d6db5146cbd3e7c879fa0e946888dee553a90a75), [settle 95/5](https://preprod.cardanoscan.io/transaction/f1383b2da2d576a6f710277253aa5009dc2ca968b077ad45d2ce0e0b46dacc44)) | Working |
 | 3D reefer view, offline route map, dynamic QR with a public check page | Working |
 | Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof: contract compiles, circuit tests pass locally | Working (not deployed) |
