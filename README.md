@@ -136,9 +136,23 @@ Change one temperature in the file and the signature, hash-chain and summary che
 ## Reading format
 
 ```json
-{ "v": 1, "container": "MSKU1234567", "node": "B", "seq": 10482, "ts": "2026-12-08T09:14:00Z",
-  "t_air_c": -19.4, "t_probe_c": -20.1, "rh": 71.2, "case_c": 12.5, "door": false, "tilt_deg": 1.8,
-  "lat": 10.31, "lon": 66.75, "prev": "<blake2b-256 of previous reading>", "sig": "<ed25519 over canonical JSON without sig>" }
+{
+  "v": 1,
+  "container": "MSKU1234567",
+  "node": "B",
+  "seq": 10482,
+  "ts": "2026-12-08T09:14:00Z",
+  "t_air_c": -19.4,
+  "t_probe_c": -20.1,
+  "rh": 71.2,
+  "case_c": 12.5,
+  "door": false,
+  "tilt_deg": 1.8,
+  "lat": 10.31,
+  "lon": 66.75,
+  "prev": "<blake2b-256 of previous reading>",
+  "sig": "<ed25519 over canonical JSON without sig>"
+}
 ```
 
 Canonical JSON: keys sorted, no whitespace, UTF-8.
