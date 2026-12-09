@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import EvidencePanel from "./EvidencePanel";
 import { fingerprint } from "@/lib/fingerprint";
 import { PARTIES, type Role } from "@/lib/roles";
 
@@ -147,6 +148,8 @@ export function Shipment({ container }: { container: string }) {
           <Btn busy={busy?.startsWith("close")} onClick={() => act("close")}>Close voyage and ask nodes to sign</Btn>
         ) : <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>}
       </Card>
+
+      <EvidencePanel container={container} />
     </main>
   );
 }
