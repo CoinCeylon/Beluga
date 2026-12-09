@@ -20,7 +20,51 @@ function event(container: string, kind: string, detail: string, node: string | n
   db.prepare("INSERT INTO events (container, ts, kind, node, detail, created_at) VALUES (?,?,?,?,?,?)").run(container, now(), kind, node, detail, now());
 }
 
+/** A handover is closed when both sides confirmed, or when it was disputed (custody still moves on, with the dispute on record). */
+const closed = (h: Row | undefined) => !!h && ((!!h.from_at && !!h.to_at) || !!h.disputed_at);
+
+/** Minutes a party has to confirm after the other side did, before the handover is marked disputed (H4). */
+const DISPUTE_AFTER_MIN = Number(process.env.DISPUTE_AFTER_MIN ?? 120);
+
+function autoDispute(container: string) {
+  const open = db.prepare("SELECT * FROM handovers WHERE container=? AND disputed_at IS NULL AND ((from_at IS NULL) <> (to_at IS NULL))").all(container) as Row[];
+  for (const h of open) {
+    const since = Date.parse(String(h.from_at ?? h.to_at));
+    if (Date.now() - since < DISPUTE_AFTER_MIN * 60000) continue;
+    const missing = h.from_at ? (h.to_role as Role) : (h.from_role as Role);
+    markDisputed(container, h, missing, `No confirmation within ${DISPUTE_AFTER_MIN} minutes`);
+  }
+}
+
+function markDisputed(container: string, h: Row, by: Role, reason: string) {
+  const st = STAGES.find((x) => x.id === h.stage)!;
+  db.prepare("UPDATE handovers SET disputed_by=?, dispute_reason=?, disputed_at=? WHERE id=? AND disputed_at IS NULL").run(by, reason, now(), h.id as number);
+  event(container, "handover_disputed", `${st.label}: disputed by the ${by}: "${reason}". The node evidence stays on record and settlement can still run.`);
+  // The party that did confirm anchors the report, with the dispute noted.
+  const confirmer = (h.from_at ? st.from : st.to) as ChainRole;
+  const extra = { disputed_by: by, dispute_hash: blake2b256Hex(new TextEncoder().encode(reason)) };
+  if (!chainEnabled()) {
+    db.prepare("UPDATE handovers SET anchor_tx='offline' WHERE id=?").run(h.id as number);
+  } else {
+    void anchorHandover(container, h.id as number, st.label, confirmer, String(h.report_hash), st.id, extra);
+  }
+}
+
+export function disputeHandover(container: string, stage: StageId, role: Role, reason: string) {
+  const st = STAGES.find((s) => s.id === stage);
+  if (!st) throw new Error("Unknown stage");
+  if (role !== st.from && role !== st.to) throw new Error(`The ${role} is not part of this handover`);
+  const text = reason.trim().slice(0, 200);
+  if (!text) throw new Error("Say why you refuse, so the record shows it");
+  const h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row | undefined;
+  if (!h || !(role === st.from ? h.to_at : h.from_at)) throw new Error("The other side has not confirmed yet, so there is nothing to refuse");
+  if (role === st.from ? h.from_at : h.to_at) throw new Error("You already confirmed this handover");
+  if (h.disputed_at) throw new Error("Already disputed");
+  markDisputed(container, h, role, text);
+}
+
 export async function shipment(container: string) {
+  autoDispute(container);
   const a = db.prepare("SELECT * FROM agreements WHERE container=?").get(container) as Row | undefined;
   const hs = db.prepare("SELECT * FROM handovers WHERE container=? ORDER BY id").all(container) as Row[];
   const s = db.prepare("SELECT * FROM summaries WHERE container=?").get(container) as Row | undefined;
@@ -32,6 +76,10 @@ export async function shipment(container: string) {
     for (const h of hs) {
       const st = STAGES.find((x) => x.id === h.stage);
       if (st && h.from_at && h.to_at && !h.anchor_tx) void anchorHandover(container, h.id as number, st.label, st.to as ChainRole, String(h.report_hash), st.id);
+      else if (st && h.disputed_at && !h.anchor_tx) {
+        const confirmer = (h.from_at ? st.from : st.to) as ChainRole;
+        void anchorHandover(container, h.id as number, st.label, confirmer, String(h.report_hash), st.id, { disputed_by: String(h.disputed_by), dispute_hash: blake2b256Hex(new TextEncoder().encode(String(h.dispute_reason))) });
+      }
     }
   }
   return {
@@ -41,7 +89,8 @@ export async function shipment(container: string) {
     agreement: a ? { ...a, terms: JSON.parse(a.terms as string), settle: a.settle_json ? JSON.parse(a.settle_json as string) : null } : null,
     handovers: STAGES.map((st) => {
       const h = hs.find((x) => x.stage === st.id);
-      return { ...st, report: h?.report ? JSON.parse(h.report as string) : null, report_hash: h?.report_hash ?? null, from_at: h?.from_at ?? null, to_at: h?.to_at ?? null, anchor_tx: h?.anchor_tx ?? null };
+      return { ...st, report: h?.report ? JSON.parse(h.report as string) : null, report_hash: h?.report_hash ?? null, from_at: h?.from_at ?? null, to_at: h?.to_at ?? null, anchor_tx: h?.anchor_tx ?? null,
+        disputed_by: h?.disputed_by ?? null, dispute_reason: h?.dispute_reason ?? null, disputed_at: h?.disputed_at ?? null };
     }),
     summary: s ? { ...JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
   };
@@ -105,14 +154,16 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   // Custody must follow the real order, or the insurer's "who had the cargo" view would be wrong.
   const idx = STAGES.findIndex((s) => s.id === stage);
   if (idx > 0) {
-    const prev = db.prepare("SELECT from_at, to_at FROM handovers WHERE container=? AND stage=?").get(container, STAGES[idx - 1].id) as Row | undefined;
-    if (!prev?.from_at || !prev?.to_at) throw new Error(`Finish "${STAGES[idx - 1].label}" first`);
+    const prev = db.prepare("SELECT from_at, to_at, disputed_at FROM handovers WHERE container=? AND stage=?").get(container, STAGES[idx - 1].id) as Row | undefined;
+    if (!closed(prev)) throw new Error(`Finish "${STAGES[idx - 1].label}" first`);
   }
   if (stage === "delivered") {
     const span = db.prepare("SELECT MIN(ts) a, MAX(ts) b FROM readings WHERE container=?").get(container) as { a: string | null; b: string | null };
     const days = span.a && span.b ? (Date.parse(span.b) - Date.parse(span.a)) / DAY : 0;
     if (days < VOYAGE_DAYS - 0.5) throw new Error(`The container is still at sea (day ${Math.floor(days)} of ${VOYAGE_DAYS})`);
   }
+  const existing = db.prepare("SELECT disputed_at FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row | undefined;
+  if (existing?.disputed_at) throw new Error("This handover is disputed; the record is closed");
   db.prepare("INSERT OR IGNORE INTO handovers (container, stage, from_role, to_role, created_at) VALUES (?,?,?,?,?)").run(container, stage, st.from, st.to, now());
   let h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row & { id: number };
   if (!h.report) {
@@ -149,7 +200,7 @@ export async function confirmHandover(container: string, stage: StageId, role: R
 }
 
 const anchoring = new Set<number>();
-async function anchorHandover(container: string, id: number, label: string, payer: ChainRole, reportHash: string, stage: StageId) {
+async function anchorHandover(container: string, id: number, label: string, payer: ChainRole, reportHash: string, stage: StageId, extra: Record<string, string> = {}) {
   if (anchoring.has(id)) return;
   anchoring.add(id);
   try {
@@ -157,9 +208,9 @@ async function anchorHandover(container: string, id: number, label: string, paye
     for (let attempt = 1; attempt <= 4; attempt++) {
       try {
         // The receiving party anchors the report and pays the fee.
-        const { txHash } = await c.anchor(mnemonic(payer)!, { action: "handover", container, stage, report_hash: reportHash });
+        const { txHash } = await c.anchor(mnemonic(payer)!, { action: "handover", container, stage, report_hash: reportHash, ...extra });
         db.prepare("UPDATE handovers SET anchor_tx=? WHERE id=?").run(txHash, id);
-        event(container, "handover_anchored", `${label}: report hash ${reportHash.slice(0, 12)}… anchored on Cardano.`);
+        event(container, "handover_anchored", `${label}: report hash ${reportHash.slice(0, 12)}… anchored on Cardano${extra.disputed_by ? `, marked disputed by the ${extra.disputed_by}` : ""}.`);
         return;
       } catch (e) {
         console.error(`anchor ${stage} attempt ${attempt} failed:`, (e as Error).message);
@@ -232,6 +283,8 @@ export async function settleEscrow(container: string) {
   const amount = Number(a.amount_lovelace);
   const settle = { pct, seller_ada: (amount * pct) / 100 / 1e6, buyer_ada: (amount * (100 - pct)) / 100 / 1e6, nodes: p.sigs.map((s) => s.node).join("") };
   db.prepare("UPDATE agreements SET settle_tx=?, settle_json=? WHERE container=?").run(tx, JSON.stringify(settle), container);
-  event(container, "escrow_settled", `Escrow settled: ${pct}% (${settle.seller_ada} tADA) to the seller, ${settle.buyer_ada} tADA back to the buyer.`);
+  const disputes = db.prepare("SELECT stage, disputed_by FROM handovers WHERE container=? AND disputed_at IS NOT NULL").all(container) as Row[];
+  const note = disputes.length ? ` Settled on the node evidence; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(", ")}.` : "";
+  event(container, "escrow_settled", `Escrow settled: ${pct}% (${settle.seller_ada} tADA) to the seller, ${settle.buyer_ada} tADA back to the buyer.${note}`);
   return tx;
 }

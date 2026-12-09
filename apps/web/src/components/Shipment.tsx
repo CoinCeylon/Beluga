@@ -14,7 +14,8 @@ type Ship = {
     amount_lovelace: number; seller_at: string | null; forwarder_at: string | null; buyer_at: string | null;
     lock_tx: string | null; settle_tx: string | null; settle: null | { pct: number; seller_ada: number; buyer_ada: number; nodes: string };
   };
-  handovers: { id: string; label: string; from: Role; to: Role; report: null | Record<string, unknown>; report_hash: string | null; from_at: string | null; to_at: string | null; anchor_tx: string | null }[];
+  handovers: { id: string; label: string; from: Role; to: Role; report: null | Record<string, unknown>; report_hash: string | null; from_at: string | null; to_at: string | null; anchor_tx: string | null;
+    disputed_by: Role | null; dispute_reason: string | null; disputed_at: string | null }[];
   summary: null | { degreeMinutes: number; maxTempCenti: number; count: number; readingsRoot: string; sigs: { node: string }[] };
 };
 
@@ -23,6 +24,8 @@ export function Shipment({ container }: { container: string }) {
   const [s, setS] = useState<Ship | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [refusing, setRefusing] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/shipments/${container}`, { cache: "no-store" });
@@ -110,21 +113,38 @@ export function Shipment({ container }: { container: string }) {
         ) : <p className="text-sm text-slate-400">{allSigned ? "Waiting for the buyer to lock the payment." : "Opens once all three parties sign."}</p>}
       </Card>
 
-      <Card n={3} title="Handovers" done={!!delivered?.anchor_tx}>
+      <Card n={3} title="Handovers" done={!!delivered?.anchor_tx && !delivered?.disputed_at}>
         <ol className="space-y-3">
           {s?.handovers.map((h, i, all) => {
             const mine = role === h.from || role === h.to;
             const myDone = (role === h.from && h.from_at) || (role === h.to && h.to_at);
-            const ready = i === 0 || !!(all[i - 1].from_at && all[i - 1].to_at); // custody goes in order
+            const otherDone = role === h.from ? !!h.to_at : !!h.from_at;
+            const prevClosed = i === 0 || !!((all[i - 1].from_at && all[i - 1].to_at) || all[i - 1].disputed_at); // custody goes in order
+            const open = mine && !myDone && !h.disputed_at && prevClosed && !!a?.lock_tx;
             return (
-              <li key={h.id} className="rounded-lg border border-line p-3 text-sm space-y-1">
+              <li key={h.id} className={`rounded-lg border p-3 text-sm space-y-1 ${h.disputed_at ? "border-warn/60" : "border-line"}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span>{h.anchor_tx ? "✅" : h.from_at || h.to_at ? "🟡" : "⚪"} {h.label}</span>
-                  {mine && !myDone && ready && a?.lock_tx && <Btn small busy={busy?.includes(h.id)} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>}
+                  <span>{h.disputed_at ? "⚠️" : h.anchor_tx ? "✅" : h.from_at || h.to_at ? "🟡" : "⚪"} {h.label}</span>
+                  {open && (
+                    <span className="flex gap-2">
+                      {otherDone && h.from !== h.to && <button className="rounded-lg border border-warn/60 px-3 py-1 text-xs text-warn" onClick={() => { setRefusing(refusing === h.id ? null : h.id); setReason(""); }}>Refuse</button>}
+                      <Btn small busy={busy?.includes(`"stage":"${h.id}"`) && busy.startsWith("handover")} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-500">{PARTIES[h.from].name}{h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ""}{h.from_at ? " · handed over" : ""}{h.to_at && h.from !== h.to ? " · received" : ""}</p>
+                {open && refusing === h.id && (
+                  <form className="flex flex-col sm:flex-row gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); act("dispute", { stage: h.id, reason }).then(() => setRefusing(null)); }}>
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required placeholder="Why? e.g. seal number does not match, cartons soft" aria-label="Reason for refusing"
+                      className="flex-1 rounded-lg border border-line bg-deep px-3 py-1.5 text-xs" />
+                    <button className="rounded-lg bg-warn text-background px-3 py-1.5 text-xs font-medium" disabled={!!busy}>👆 Refuse with fingerprint</button>
+                  </form>
+                )}
+                {h.disputed_at && (
+                  <p className="text-xs text-warn">Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;{h.dispute_reason}&rdquo;. The node evidence stays on record and settlement can still run.</p>
+                )}
                 {h.report && (
-                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : h.from_at && h.to_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
+                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
                 )}
               </li>
             );

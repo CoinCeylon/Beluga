@@ -60,6 +60,10 @@ function open() {
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );
   `);
+  // Columns added after the first release; ALTER fails harmlessly when they already exist.
+  for (const col of ["disputed_by TEXT", "dispute_reason TEXT", "disputed_at TEXT"]) {
+    try { db.exec(`ALTER TABLE handovers ADD COLUMN ${col}`); } catch { /* already there */ }
+  }
   return db;
 }
 
