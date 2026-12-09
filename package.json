@@ -13,6 +13,10 @@
     "sim": "pnpm --filter @beluga/sim start",
     "test": "pnpm -r test",
     "start": "pnpm --filter @beluga/web start",
-    "tunnel": "node scripts/tunnel.mjs"
+    "tunnel": "node scripts/tunnel.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
   }
 }

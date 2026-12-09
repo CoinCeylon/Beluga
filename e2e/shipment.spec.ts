@@ -1,0 +1,71 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const C = "MSKU1234567";
+
+async function passkeys(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+}
+const control = (page: Page, body: object) => page.request.post("/api/sim/control", { data: { container: C, ...body } });
+const snapshot = async (page: Page) => (await page.request.get(`/api/containers/${C}`)).json();
+
+test("live dashboard shows three verified nodes", async ({ page }) => {
+  await control(page, { speed: 240 });
+  await page.goto("/");
+  await expect(page.getByText("Nodes in the container")).toBeVisible();
+  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
+  await expect.poll(async () => { const s = await snapshot(page); return s.totals.readings > 0 && s.totals.sigOk === s.totals.readings; }).toBe(true);
+});
+
+test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ page }) => {
+  await passkeys(page);
+  await page.request.post("/api/sim/reset", { data: { container: C } });
+  await control(page, { speed: 240 });
+  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
+  await page.goto("/shipment");
+  const role = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const act = async (name: string | RegExp, scope = page.locator("main")) => {
+    await scope.getByRole("button", { name }).first().click();
+    await expect(page.locator("main button:disabled")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator("header p.text-bad")).toHaveCount(0);
+  };
+  const handover = (label: string) => act("Confirm", page.locator("li", { hasText: label }));
+
+  await role("Seller");
+  await act(/Propose terms/);
+  await role("Freight forwarder");
+  await act("Sign terms");
+  await role("Buyer");
+  await act("Sign terms");
+  await act(/Lock \d+ tADA/);
+  await expect(page.getByText(/locked/i).first()).toBeVisible();
+
+  await role("Seller");
+  await handover("Packed and sealed");
+  await role("Freight forwarder");
+  await handover("Packed and sealed");
+  await handover("Loaded on vessel");
+
+  // Delivery is refused while the ship is at sea.
+  await page.locator("li", { hasText: "Delivered to buyer" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(page.locator("header p.text-bad")).toContainText("still at sea");
+
+  await expect.poll(async () => (await snapshot(page)).readings.at(-1)?.ts ?? "", { timeout: 120_000, intervals: [2000] }).toMatch(/^2026-12-2[2-9]/);
+  await handover("Delivered to buyer");
+  await role("Buyer");
+  await handover("Delivered to buyer");
+  await act(/Close voyage/);
+  await expect(page.getByRole("button", { name: "Release payment" })).toBeVisible({ timeout: 30_000 });
+  await act("Release payment");
+  await expect(page.getByText("to the seller").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Check it now" }).click();
+  await expect(page.getByText("Reading signatures")).toBeVisible();
+  await expect(page.locator("main li .text-bad")).toHaveCount(0);
+
+  await page.goto("/insurer");
+  await expect(page.getByText("No excursion")).toBeVisible();
+});
