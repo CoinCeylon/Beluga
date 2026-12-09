@@ -179,7 +179,8 @@ async function tick() {
   }
   satHour = [];
   try {
-    await post("/api/ingest", buffer);
+    // The voyage tag lets the app drop a batch that was in flight when someone started a new voyage.
+    await post("/api/ingest", { ...buffer, voyage: state.reset });
     buffer.readings = [];
     buffer.attestations = [];
     saveOutbox();
