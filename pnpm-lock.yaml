@@ -96,6 +96,9 @@ importers:
 
   contracts/midnight:
     dependencies:
+      '@beluga/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@midnight-ntwrk/compact-runtime':
         specifier: 0.21.0
         version: 0.21.0

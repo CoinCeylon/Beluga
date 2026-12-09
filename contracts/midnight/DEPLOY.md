@@ -19,6 +19,18 @@ pnpm run deploy  # deploys the contract and submits one proveCompliant proof (se
 Versions: proof server 9.0.2 (ledger 9), `@midnightntwrk/wallet-sdk` 2.0.1, `@midnight-ntwrk/midnight-js-*` 5.0.1, Compact 0.36.1 (language 0.28) / compact-runtime 0.21.0.
 midnight-js 5.0.1 refuses contracts from Compact 0.37 (runtime 0.22), so stay on 0.36.1 until a midnight-js release supports it.
 
+## Prove a whole voyage
+After a voyage, download its evidence pack from the app (Shipment page, "Download evidence pack") and run, with the proof server up:
+
+```powershell
+pnpm prove ..\..\beluga-evidence-MSKU1234567.json --dry                               # circuit only, no network: checks which batches can be proven
+pnpm prove ..\..\beluga-evidence-MSKU1234567.json --max 6 --post http://localhost:3000  # prove 6 batches on Preview and show them in the app
+```
+
+It splits the trusted (2-of-3) readings into batches of 12, the size the circuit takes, and submits one `proveCompliant` per batch with a fresh salt, so only a commitment goes on chain.
+A batch with a reading above the limit is refused by the circuit and shows red in the app. Each proof takes a minute or two, so a 21-day voyage (about 50 batches at 30-minute readings) is best done a few batches at a time: re-running resumes from `data/proofs-<container>.json` and skips batches already proven.
+The app checks every claimed batch against its own signed readings before it shows it, so a proof run made from an edited log is refused.
+
 The proving keys are not in git. To regenerate them on Windows without WSL, download `compactc_v0.36.1_x86_64-unknown-linux-musl.zip` from the midnightntwrk/compact GitHub releases, unzip it to `C:\compactc` and run this in `contracts/midnight`:
 
 ```powershell

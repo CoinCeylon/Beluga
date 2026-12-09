@@ -1,5 +1,7 @@
 import { Nav } from "@/components/Nav";
 import { claimFile } from "@/lib/claims";
+import { proofStatus } from "@/lib/midnight";
+import { MidnightProofs } from "@/components/MidnightProofs";
 
 export const metadata = { title: "Beluga · insurer view" };
 export const dynamic = "force-dynamic";
@@ -90,6 +92,11 @@ export default async function Insurer({ searchParams }: { searchParams: Promise<
           {f.nodeIncidents.length === 0 ? <p className="text-sm text-slate-400">None: all three nodes agreed and every reading verified.</p> : (
             <ul className="text-sm space-y-1">{f.nodeIncidents.map((e, i) => <li key={i}><span className="num text-slate-500 mr-2">{fmt(e.ts)}</span>{e.detail}</li>)}</ul>
           )}
+        </section>
+
+        <section className="panel p-4 space-y-2">
+          <h2 className="font-medium">Privacy proof (Midnight)</h2>
+          <MidnightProofs p={proofStatus(container, f.limitC)} />
         </section>
 
         <section className="panel p-4 space-y-2 text-sm">

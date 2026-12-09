@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import EvidencePanel from "./EvidencePanel";
+import { MidnightProofs } from "./MidnightProofs";
+import type { ProofStatus } from "@/lib/midnight";
 import { TermsForm } from "./TermsForm";
 import { fingerprint } from "@/lib/fingerprint";
 import { PARTIES, type Role } from "@/lib/roles";
@@ -18,6 +20,7 @@ type Ship = {
   handovers: { id: string; label: string; from: Role; to: Role; report: null | Record<string, unknown>; report_hash: string | null; from_at: string | null; to_at: string | null; anchor_tx: string | null;
     disputed_by: Role | null; dispute_reason: string | null; disputed_at: string | null }[];
   summary: null | { degreeMinutes: number; maxTempCenti: number; count: number; readingsRoot: string; sigs: { node: string }[] };
+  midnight: ProofStatus | null;
 };
 
 export function Shipment({ container }: { container: string }) {
@@ -163,7 +166,7 @@ export function Shipment({ container }: { container: string }) {
       </Card>
 
       <Card n={4} title="Settlement" done={!!a?.settle_tx}>
-        <p className="text-xs text-slate-500">Privacy proof on Midnight (buyer and insurer see &quot;compliant&quot; without the raw log): <span className="text-ok">contract live on Midnight Preview</span>, proofs submitted from the laptop CLI. <span className="num text-slate-600">contract f2021366b8…</span></p>
+        <MidnightProofs p={s?.midnight} />
         {a?.settle_tx && a.settle ? (
           <div className="space-y-2">
             <p className="text-3xl num text-ice">{a.settle.pct}% <span className="text-base text-slate-400">to the seller</span></p>
