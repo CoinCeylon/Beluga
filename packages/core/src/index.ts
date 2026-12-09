@@ -9,3 +9,4 @@ export * from "./route.ts";
 export * from "./shelflife.ts";
 export * from "./evidence.ts";
 export * from "./alerts.ts";
+export * from "./satellite.ts";

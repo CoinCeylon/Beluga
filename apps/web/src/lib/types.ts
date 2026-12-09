@@ -12,6 +12,10 @@ export interface Snapshot {
   position: { lat: number; lon: number; ts: string } | null;
   totals: { readings: number; sigOk: number; chainOk: number; attestations: number; attestOk: number };
   alerts: { key: string; level: "info" | "warn" | "critical"; ts: string; node?: string; title: string; detail: string }[];
+  satellite: null | {
+    last: { t: string; n: number; lo: number; hi: number; avg: number; door: number; tilt: number; seq: number; nodes: string; bytes: number };
+    count: number; totalBytes: number;
+  };
   events: { id: number; ts: string; kind: string; node: string | null; detail: string }[];
 }
 
