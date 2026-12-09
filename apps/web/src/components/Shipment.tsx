@@ -133,7 +133,7 @@ export function Shipment({ container }: { container: string }) {
       </Card>
 
       <Card n={4} title="Settlement" done={!!a?.settle_tx}>
-        <p className="text-xs text-slate-500">Privacy proof on Midnight (buyer and insurer see &quot;compliant&quot; without the raw log): <span className="text-warn">contract tested, deployment planned</span></p>
+        <p className="text-xs text-slate-500">Privacy proof on Midnight (buyer and insurer see &quot;compliant&quot; without the raw log): <span className="text-ok">contract live on Midnight Preview</span>, proofs submitted from the laptop CLI. <span className="num text-slate-600">contract f2021366b8…</span></p>
         {a?.settle_tx && a.settle ? (
           <div className="space-y-2">
             <p className="text-3xl num text-ice">{a.settle.pct}% <span className="text-base text-slate-400">to the seller</span></p>

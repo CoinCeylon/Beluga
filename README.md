@@ -21,7 +21,7 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | Preprod transactions via Mesh + Koios: lock and settle verified on-chain ([lock](https://preprod.cardanoscan.io/transaction/78e8b8844c539cdf0215b278d6db5146cbd3e7c879fa0e946888dee553a90a75), [settle 95/5](https://preprod.cardanoscan.io/transaction/f1383b2da2d576a6f710277253aa5009dc2ca968b077ad45d2ce0e0b46dacc44)) | Working |
 | 3D reefer view, offline route map, dynamic QR with a public check page | Working |
 | Shelf-life forecast (time-temperature tolerance model) | Working |
-| Midnight compliance proof: contract compiles, circuit tests pass locally | Working (not deployed) |
+| Midnight compliance proof: deployed on Midnight Preview, one proof submitted (contract `f2021366b826…`, see [contracts/midnight](contracts/midnight/README.md)) | Working |
 
 ## How it works
 
@@ -39,7 +39,7 @@ flowchart LR
   W -- "fingerprint (passkey)\nper party" --> W
   W -- "lock, handover hashes,\nsettle with node signatures" --> Cardano[(Cardano Preprod\nAiken escrow)]
   Reefer -. "voyage summary\nsigned by nodes" .-> Cardano
-  App -. "compliance proof\n(planned)" .-> Midnight[(Midnight)]
+  App -. "compliance proof\n(Preview)" .-> Midnight[(Midnight)]
 ```
 
 1. **Agreement.** Seller proposes terms (product, limit, payout bands, the three node keys). Forwarder and buyer sign with a fingerprint. The buyer locks the payment in the escrow.
@@ -92,7 +92,7 @@ packages/chain   Cardano Preprod transactions for the escrow (Mesh + Koios)
 packages/core    Canonical JSON, ed25519, blake2b, 2-of-3 agreement, risk scoring (shared)
 packages/sim     Simulator for the three in-container nodes
 contracts/aiken  Cardano escrow (in progress)
-contracts/midnight  Midnight compliance contract (planned)
+contracts/midnight  Midnight compliance contract (deployed on Preview)
 infra            Optional MQTT broker
 ```
 
