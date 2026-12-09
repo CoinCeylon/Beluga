@@ -23,6 +23,22 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof: deployed on Midnight Preview, one proof submitted (contract `f2021366b826…`, see [contracts/midnight](contracts/midnight/README.md)) | Working |
 
+## Screenshots
+
+All three come from real runs on Cardano Preprod (9 Dec 2026): every lock, handover anchor and settlement shown is an on-chain transaction.
+
+**Live container.** Three nodes agree, every reading verified, quality Good, shelf-life forecast.
+
+![Live container dashboard](docs/screenshots/dashboard.webp)
+
+**Shipment and payment.** Agreement signed by all three parties, escrow locked, three handovers anchored, settlement 100% to the seller, and the evidence pack checked in the browser.
+
+![Shipment page after settlement](docs/screenshots/shipment.webp)
+
+**Insurer claim file (failure voyage).** The compressor fails at sea: one excursion while the forwarder had custody, quality Reject, 0% to the seller and the 50 tADA refunded to the buyer.
+
+![Insurer claim file for a failed voyage](docs/screenshots/insurer.webp)
+
 ## How it works
 
 ```mermaid
