@@ -16,6 +16,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: No secrets in tracked files
+        run: pnpm check:secrets
       - name: Unit tests (core, sim, chain, Midnight circuit)
         run: pnpm test
       - name: Type-check web app
