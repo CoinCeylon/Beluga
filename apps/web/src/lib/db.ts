@@ -56,6 +56,10 @@ function open() {
     CREATE TABLE IF NOT EXISTS summaries (
       container TEXT PRIMARY KEY, summary TEXT NOT NULL, sigs TEXT NOT NULL, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS sat_pings (
+      container TEXT NOT NULL, t TEXT NOT NULL, json TEXT NOT NULL, nodes TEXT NOT NULL, bytes INTEGER NOT NULL, received_at TEXT NOT NULL,
+      PRIMARY KEY (container, t)
+    );
     CREATE TABLE IF NOT EXISTS control (
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );

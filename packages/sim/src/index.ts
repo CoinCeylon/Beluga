@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } fr
 import { join } from "node:path";
 import {
   GENESIS_PREV, NODE_IDS, newSecretKeyHex, publicKeyHex, readingHash, signReading, signAttestation,
-  voyageSummary, summaryMessage, signHex, canonicalize,
+  voyageSummary, summaryMessage, signHex, canonicalize, satelliteBody, signSatellite,
   type Attestation, type NodeId, type Reading, type VoyageSummary,
 } from "@beluga/core";
 import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
@@ -41,6 +41,7 @@ const box = new Container();
 const hw = parseHwNodes();
 for (const [n, src] of Object.entries(hw)) console.log(`node ${n}: real sensor (${src.kind === "file" ? src.path : src.id ?? "first DS18B20"})`);
 let control: Control = { ...DEFAULT_CONTROL };
+let satHour: Reading[] = [];
 
 let mqtt: { publish: (t: string, m: string, o?: object) => void } | null = null;
 if (process.env.MQTT_URL) {
@@ -156,7 +157,20 @@ async function tick() {
 
   process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${effective.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
 
-  if (control.offline) return; // at sea with no link: keep buffering
+  if (control.offline) {
+    // At sea with no link: keep buffering, but send a small signed summary over the (simulated) satellite modem each voyage hour.
+    satHour.push(...fresh);
+    if (Math.floor(state.minutes / 60) !== Math.floor((state.minutes - minutes) / 60)) {
+      const body = satelliteBody(CONTAINER, ts, satHour);
+      satHour = [];
+      if (body) {
+        const live = Object.fromEntries(NODE_IDS.filter((n) => !(n === "C" && control.fault === "dead")).map((n) => [n, keys[n]]));
+        post("/api/satellite", signSatellite(body, live)).catch((e) => console.error("satellite summary failed:", (e as Error).message));
+      }
+    }
+    return;
+  }
+  satHour = [];
   try {
     await post("/api/ingest", buffer);
     buffer.readings = [];

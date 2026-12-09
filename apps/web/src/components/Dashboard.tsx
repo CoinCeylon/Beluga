@@ -6,6 +6,7 @@ import { SimPanel } from "./SimPanel";
 import { RouteMap } from "./RouteMap";
 import { LiveQR } from "./LiveQR";
 import { Alerts } from "./Alerts";
+import { SatellitePanel } from "./SatellitePanel";
 import dynamic from "next/dynamic";
 import { NODE_POSITIONS } from "@beluga/core";
 
@@ -69,6 +70,7 @@ export function Dashboard({ container }: { container: string }) {
       </section>
 
       {snap ? <Alerts alerts={snap.alerts} /> : null}
+      {snap?.satellite && control?.offline && (!lastReading || snap.satellite.last.t > lastReading.ts) ? <SatellitePanel sat={snap.satellite} limitC={snap.limitC} /> : null}
 
       <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className="panel p-4 lg:col-span-2">
