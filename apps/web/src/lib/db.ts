@@ -82,6 +82,10 @@ function open() {
   }
   // Passkeys belong to an account now. Old role-only passkeys (from before accounts) can no longer sign anything.
   try { db.exec("ALTER TABLE passkeys ADD COLUMN account_id TEXT"); } catch { /* already there */ }
+  // A company can pay and be paid from its own Cardano wallet instead of the demo wallet Beluga holds.
+  for (const col of ["wallet_address TEXT", "wallet_pkh TEXT", "wallet_linked_at TEXT"]) {
+    try { db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`); } catch { /* already there */ }
+  }
   return db;
 }
 

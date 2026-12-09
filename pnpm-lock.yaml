@@ -23,6 +23,9 @@ importers:
       '@meshsdk/core':
         specifier: ^2.0.1
         version: 2.0.1(@bufbuild/protobuf@1.10.1)(@harmoniclabs/bytestring@1.0.0)(@harmoniclabs/crypto@0.2.5)
+      '@meshsdk/core-cst':
+        specifier: 2.0.1
+        version: 2.0.1(@harmoniclabs/bytestring@1.0.0)(@harmoniclabs/crypto@0.2.5)
       '@react-three/drei':
         specifier: ^10.7.9
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -141,6 +144,9 @@ importers:
       '@meshsdk/core':
         specifier: 2.0.1
         version: 2.0.1(@bufbuild/protobuf@1.10.1)(@harmoniclabs/bytestring@1.0.0)(@harmoniclabs/crypto@0.2.5)
+      '@meshsdk/core-cst':
+        specifier: 2.0.1
+        version: 2.0.1(@harmoniclabs/bytestring@1.0.0)(@harmoniclabs/crypto@0.2.5)
 
   packages/core:
     dependencies:
@@ -1292,9 +1298,6 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
-
-  '@types/node@20.19.43':
-    resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
 
   '@types/node@22.20.7':
     resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
@@ -4383,10 +4386,6 @@ snapshots:
 
   '@types/geojson@7946.0.16': {}
 
-  '@types/node@20.19.43':
-    dependencies:
-      undici-types: 6.21.0
-
   '@types/node@22.20.7':
     dependencies:
       undici-types: 6.21.0
@@ -4413,7 +4412,7 @@ snapshots:
 
   '@types/readable-stream@4.0.25':
     dependencies:
-      '@types/node': 20.19.43
+      '@types/node': 22.20.7
 
   '@types/stats.js@0.17.4': {}
 
@@ -4439,7 +4438,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 20.19.43
+      '@types/node': 22.20.7
 
   '@use-gesture/core@10.3.1': {}
 

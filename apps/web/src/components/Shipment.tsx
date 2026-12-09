@@ -5,15 +5,17 @@ import { MidnightProofs } from "./MidnightProofs";
 import type { ProofStatus } from "@/lib/midnight";
 import { TermsForm } from "./TermsForm";
 import { fingerprint } from "@/lib/fingerprint";
+import { signInWallet } from "@/lib/cardano";
+import { WalletCard } from "./WalletCard";
 import { PARTIES, type Role } from "@/lib/roles";
 
 const TX = "https://preprod.cardanoscan.io/transaction/";
 
 type Ship = {
   chainEnabled: boolean;
-  wallets: Record<string, { address: string; pkh: string } | null> | null;
+  wallets: Record<string, { address: string; pkh: string; own: boolean } | null> | null;
   agreement: null | {
-    terms: { product: string; route: string; limitC: number; bands: { maxDegreeMinutes: number; sellerPct: number }[]; deadline: number; nodeKeys: string[] };
+    terms: { product: string; route: string; limitC: number; bands: { maxDegreeMinutes: number; sellerPct: number }[]; deadline: number; nodeKeys: string[]; ownWallet?: Record<"buyer" | "seller" | "forwarder", boolean> };
     amount_lovelace: number; seller_at: string | null; forwarder_at: string | null; buyer_at: string | null;
     lock_tx: string | null; settle_tx: string | null; settle: null | { pct: number; seller_ada: number; buyer_ada: number; nodes: string };
   };
@@ -52,8 +54,19 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ action, assertion, ...extra }),
       });
-      const j = await res.json();
+      let j = await res.json();
       if (!res.ok) throw new Error(j.error);
+      if (j.sign) {
+        // The buyer pays from their own wallet: it shows them the transaction and signs it.
+        setBusy(action + "-wallet");
+        const witnessSet = await signInWallet(j.sign);
+        const r2 = await fetch(`/api/shipments/${container}`, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "submit-signed", witnessSet }),
+        });
+        j = await r2.json();
+        if (!r2.ok) throw new Error(j.error);
+      }
       setS(j);
     } catch (e) {
       setErr((e as Error).message);
@@ -78,7 +91,10 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
           {role === "insurer" || role === "operator" ? " You can follow every step; only the three trading companies sign them." : " You only see buttons for your own steps, and each one asks for your fingerprint."}</p>
         {!s?.chainEnabled && <p className="text-xs text-warn">Test mode: payments and records are not sent to the blockchain. <span className="proof">Add the demo wallet lines to .env to use Cardano Preprod.</span></p>}
         {err && <p className="text-sm text-bad">{err}</p>}
+        {busy?.endsWith("-wallet") && <p role="status" className="text-sm text-ice">Check your wallet: it is asking you to approve the payment.</p>}
       </header>
+
+      {(role === "seller" || role === "buyer" || role === "forwarder") && <WalletCard locked={!!a} />}
 
       <Card n={1} title="Agree the terms" done={!!allSigned}>
         {!a ? (
@@ -94,7 +110,8 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
               <div className="rounded-lg border border-line p-2"><div className="num text-bad text-lg">0%</div><div className="text-xs text-slate-400">worse</div></div>
             </div>
             <ul className="text-xs space-y-1">
-              {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅ Signed:" : "⏳ Waiting for"} {PARTIES[r].org}</li>))}
+              {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅ Signed:" : "⏳ Waiting for"} {PARTIES[r].org}
+                {a.terms.ownWallet && <span className="text-slate-500"> ({a.terms.ownWallet[r] ? "own wallet" : "Beluga demo wallet"})</span>}</li>))}
             </ul>
             <p className="proof text-[11px] text-slate-500 hash">Sensor keys written into the terms: {a.terms.nodeKeys.map((k, i) => `${"ABC"[i]} ${k.slice(0, 8)}`).join(" · ")}</p>
             {canSign && <Btn busy={busy?.startsWith("sign")} onClick={() => act("sign")}>Sign terms</Btn>}
