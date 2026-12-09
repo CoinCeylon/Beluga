@@ -18,6 +18,8 @@ export interface EvidencePack {
   summary: null | { summary: VoyageSummary & { upToSeq: number }; sigs: { node: NodeId; keyIndex: number; signature: string }[] };
   handovers: { stage: string; report: unknown; reportHash: string | null; anchorTx: string | null }[];
   agreement: null | { terms: { nodeKeys?: string[] } & Record<string, unknown>; lockTx: string | null; settleTx: string | null };
+  /** Second witnesses: the reefer unit's own telematics and imported logger files. Not signed by the nodes, so not verified here. */
+  secondWitness?: { source: string; ts: string; supply_c: number | null; return_c: number | null; setpoint_c: number | null; alarms: string[] }[];
 }
 
 export interface Check { name: string; ok: boolean; detail: string }

@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const failure = preset === "failure";
   const nonce = Date.now();
   tx(() => {
-    for (const t of ["readings", "attestations", "trusted", "events", "agreements", "handovers", "summaries", "sat_pings", "midnight_proofs"]) {
+    for (const t of ["readings", "attestations", "trusted", "events", "agreements", "handovers", "summaries", "sat_pings", "midnight_proofs", "reefer_telemetry"]) {
       db.prepare(`DELETE FROM ${t} WHERE container=?`).run(container);
     }
     const row = db.prepare("SELECT json FROM control WHERE container=?").get(container) as { json: string } | undefined;

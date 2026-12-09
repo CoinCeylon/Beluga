@@ -36,5 +36,7 @@ export function evidencePack(container: string): EvidencePack {
     summary: s ? { summary: JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
     handovers,
     agreement: a ? { terms: JSON.parse(a.terms as string), lockTx: (a.lock_tx as string) ?? null, settleTx: (a.settle_tx as string) ?? null } : null,
+    secondWitness: (db.prepare("SELECT source, ts, supply_c, return_c, setpoint_c, alarms FROM reefer_telemetry WHERE container=? ORDER BY source, ts").all(container) as Row[])
+      .map((r) => ({ source: String(r.source), ts: String(r.ts), supply_c: r.supply_c as number | null, return_c: r.return_c as number | null, setpoint_c: r.setpoint_c as number | null, alarms: JSON.parse(String(r.alarms)) })),
   };
 }

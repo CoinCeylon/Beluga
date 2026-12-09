@@ -216,3 +216,35 @@ test("a company can pay from its own wallet, proven by the wallet's signature", 
   await buyer.getByRole("button", { name: "Use Beluga's demo wallet instead" }).click();
   await expect(buyer.getByText(/Right now Beluga's demo wallet signs/)).toBeVisible();
 });
+
+test("the reefer's own system and a logger file sit beside the sensors as second witnesses", async ({ browser, request }) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post("/api/sim/reset", { data: { container: C } });
+  await control(op, { speed: 120 });
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+
+  // Only a gateway with the key can send telemetry.
+  const point = { ts: "2026-12-01T09:00:00Z", returnC: -21.9, supplyC: -23.5, setpointC: -22, alarms: [] as string[] };
+  expect((await request.post("/api/integrations/reefer", { data: { container: C, points: [point] } })).status()).toBe(401);
+  // The simulator plays the reefer's telematics feed, so the dashboard shows it next to the three sensors.
+  await expect.poll(async () => (await snapshot(op)).reefer.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await op.goto("/");
+  await expect(op.getByText("The reefer unit's own system")).toBeVisible();
+
+  // A reefer alarm lands in the event log.
+  const alarm = await request.post("/api/integrations/reefer", {
+    headers: { "x-beluga-key": "e2e-reefer-key" },
+    data: { container: C, source: "carrier-test", points: [{ ...point, ts: "2026-12-01T09:30:00Z", alarms: ["HIGH TEMP"] }] },
+  });
+  expect((await alarm.json()).accepted).toBe(1);
+  await expect.poll(async () => (await snapshot(op)).events.some((e: { detail: string }) => e.detail.includes("raised an alarm: HIGH TEMP"))).toBe(true);
+
+  // A company adds its USB logger's export; a file with no readings is refused in plain words.
+  const csv = "Time,Temp (C)\n2026-12-01T06:00Z,-21.8\n2026-12-01T06:30Z,-21.7\n";
+  const up = await pages.Seller.request.post(`/api/integrations/logger?container=${C}&name=logger.csv`, { headers: { "content-type": "text/csv" }, data: csv });
+  expect(up.status()).toBe(200);
+  expect((await up.json()).rows).toBe(2);
+  expect((await (await pages.Seller.request.post(`/api/integrations/logger?container=${C}`, { data: "no data here" })).json()).error).toMatch(/No rows/);
+  const pack = await (await op.request.get(`/api/evidence/${C}`)).json();
+  expect(pack.secondWitness.some((w: { source: string }) => w.source.startsWith("logger:"))).toBe(true);
+});

@@ -113,6 +113,27 @@ export function Dashboard({ container, operator = false }: { container: string; 
                 </li>
               );
             })}
+            {snap?.reefer.map((r) => {
+              const own = r.return_c ?? r.supply_c;
+              const diff = own != null && latest?.value != null ? Math.abs(own - latest.value) : null;
+              const logger = r.source.startsWith("logger:");
+              return (
+                <li key={r.source} className="rounded-lg border border-dashed border-line p-3 flex items-center gap-3">
+                  <span className="h-8 w-8 rounded-full grid place-items-center text-xs font-semibold border border-line text-slate-300">{logger ? "LOG" : "RU"}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className="num text-lg">{own != null ? `${own.toFixed(1)} °C` : "–"}</span>
+                      {r.alarms.length ? <Badge tone="bad">Alarm</Badge> : diff != null && diff > 3 ? <Badge tone="bad">Differs</Badge> : diff != null ? <Badge tone="ok">Matches</Badge> : null}
+                    </div>
+                    <p className="text-xs text-slate-400 truncate">
+                      {logger ? "Data logger file" : "The reefer unit's own system"}{r.setpoint_c != null ? `, set to ${r.setpoint_c.toFixed(0)} °C` : ""}{r.alarms.length ? `, alarm: ${r.alarms.join(", ")}` : ""}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Not one of the three sensors, so it doesn&apos;t vote. Shown as a second witness.</p>
+                    <p className="proof text-[11px] text-slate-500 truncate">source {r.source}, supply {r.supply_c?.toFixed(1) ?? "–"}, return {r.return_c?.toFixed(1) ?? "–"}, at {r.ts.slice(0, 16)}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
