@@ -40,6 +40,10 @@ const logFile = join(DATA, `log-${CONTAINER}.jsonl`); // local append-only copy,
 const box = new Container();
 const hw = parseHwNodes();
 for (const [n, src] of Object.entries(hw)) console.log(`node ${n}: real sensor (${src.kind === "file" ? src.path : src.id ?? "first DS18B20"})`);
+// With fewer than three real probes, the simulated nodes follow the first real one, so they agree with it (2-of-3) and a real
+// warm-up shows as a real excursion. HW_FOLLOW=0 keeps them on the simulated reefer instead.
+const follow = Object.keys(hw).length > 0 && Object.keys(hw).length < 3 && process.env.HW_FOLLOW !== "0";
+if (follow) console.log("simulated nodes follow the real probe (HW_FOLLOW=0 to turn off)");
 let control: Control = { ...DEFAULT_CONTROL };
 let satHour: Reading[] = [];
 
@@ -123,6 +127,10 @@ async function tick() {
   const failed = !!control.failAtDay && state.minutes >= control.failAtDay * 24 * 60 && control.scenario === "normal";
   const effective: Control = failed ? { ...control, scenario: "compressor_fail" } : control;
   const door = box.step(effective, minutes);
+  // Read each real probe once per tick (a DS18B20 read takes about 0.75 s).
+  const real = Object.fromEntries((Object.entries(hw) as [NodeId, NonNullable<(typeof hw)[NodeId]>][]).map(([n, src]) => [n, readTemp(src)])) as Partial<Record<NodeId, number | undefined>>;
+  const lead = (Object.entries(real) as [NodeId, number | undefined][]).find(([, t]) => t !== undefined);
+  if (follow && lead) box.follow(lead[0], lead[1]!);
   const ts = new Date(START + state.minutes * 60000).toISOString();
   const pos = positionAt(state.minutes / (VOYAGE_DAYS * 24 * 60));
 
@@ -130,10 +138,9 @@ async function tick() {
   for (const node of NODE_IDS) {
     if (node === "C" && control.fault === "dead") continue;
     const sensed = box.sense(node, effective);
-    const src = hw[node];
-    if (src) {
+    if (hw[node]) {
       // Real probe: its temperature replaces the simulated one. No reading, no signature: the node goes silent.
-      const t = readTemp(src);
+      const t = real[node];
       if (t === undefined) { warnOnce(`hw-${node}`, `node ${node}: sensor not readable, skipping`); continue; }
       sensed.t_air_c = Math.round(t * 100) / 100;
       sensed.t_probe_c = sensed.t_air_c;
