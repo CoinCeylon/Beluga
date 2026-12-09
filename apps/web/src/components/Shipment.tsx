@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import EvidencePanel from "./EvidencePanel";
+import { TermsForm } from "./TermsForm";
 import { fingerprint } from "@/lib/fingerprint";
 import { PARTIES, type Role } from "@/lib/roles";
 
@@ -86,7 +87,7 @@ export function Shipment({ container }: { container: string }) {
       <Card n={1} title="Agreement" done={!!allSigned}>
         {!a ? (
           role === "seller" ? (
-            <Btn busy={busy?.startsWith("create")} onClick={() => act("create", { amountAda: 50 })}>Propose terms (50 tADA)</Btn>
+            <TermsForm busy={!!busy?.startsWith("create")} onSubmit={(terms) => act("create", { terms })} />
           ) : <p className="text-sm text-slate-400">Waiting for the seller to propose terms.</p>
         ) : (
           <div className="space-y-3 text-sm">

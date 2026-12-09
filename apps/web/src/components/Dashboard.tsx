@@ -47,7 +47,7 @@ export function Dashboard({ container }: { container: string }) {
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Beluga · reefer proof</p>
           <h1 className="text-2xl md:text-3xl font-semibold">Container <span className="num text-ice">{container}</span></h1>
-          <p className="text-sm text-slate-400">Frozen yellowfin tuna · Colombo → Rotterdam · limit {snap?.limitC ?? -18} °C</p>
+          <p className="text-sm text-slate-400">{snap?.agreed ? `${snap.agreed.product} · ${snap.agreed.route}` : "Frozen yellowfin tuna · Colombo → Rotterdam"} · limit {snap?.limitC ?? -18} °C</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span className={`h-2 w-2 rounded-full ${control?.offline ? "bg-warn" : "bg-ok animate-pulse"}`} />

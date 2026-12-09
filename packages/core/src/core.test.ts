@@ -71,3 +71,15 @@ test("shelf life: warm hours cost more than cold ones", () => {
   assert.ok(warm.usedPct > cold.usedPct * 10);
   assert.equal(cold.extraLossDays, 0);
 });
+
+test("risk bands follow the agreed payout bands, boundaries as in the escrow", async () => {
+  const { riskConfigFromBands } = await import("./risk.ts");
+  const cfg = riskConfigFromBands([{ maxDegreeMinutes: 60, sellerPct: 100 }, { maxDegreeMinutes: 240, sellerPct: 90 }, { maxDegreeMinutes: 900, sellerPct: 50 }]);
+  const ts = (m: number) => new Date(Date.UTC(2026, 11, 1) + m * 60000).toISOString();
+  // 30 min at 2 degrees over = 60 degree-minutes: still the first band (<= 60).
+  assert.equal(scoreRisk([{ ts: ts(0), value: -16 }, { ts: ts(30), value: -22 }], cfg).payoutPct, 100);
+  // 30 min at 6 over = 180: second band.
+  const r = scoreRisk([{ ts: ts(0), value: -12 }, { ts: ts(30), value: -22 }], cfg);
+  assert.equal(r.band, "Watch");
+  assert.equal(r.payoutPct, 90);
+});

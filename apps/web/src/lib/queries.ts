@@ -1,6 +1,7 @@
 import "server-only";
 import { scoreRisk, FROZEN_SEAFOOD, predictShelfLife, detectAlerts } from "@beluga/core";
 import { db } from "./db";
+import { agreedProduct, riskConfig } from "./terms";
 
 type Row = Record<string, unknown>;
 
@@ -10,7 +11,8 @@ export function containerSnapshot(container: string, limit = 400) {
   const minSeq = (trusted[0]?.seq as number) ?? 0;
   const readings = db.prepare("SELECT node, seq, ts, t_air, t_probe, rh, case_c, door, tilt, lat, lon, sig_ok, chain_ok FROM readings WHERE container=? AND seq>=? ORDER BY seq").all(container, minSeq) as Row[];
   const all = db.prepare("SELECT ts, value FROM trusted WHERE container=? ORDER BY seq").all(container) as { ts: string; value: number | null }[];
-  const risk = scoreRisk(all);
+  const cfg = riskConfig(container);
+  const risk = scoreRisk(all, cfg);
   const shelf = predictShelfLife(all);
   const totals = db.prepare("SELECT COUNT(*) n, SUM(sig_ok) sig, SUM(chain_ok) chain FROM readings WHERE container=?").get(container) as Row;
   const att = db.prepare("SELECT COUNT(*) n, SUM(ok) ok FROM attestations WHERE container=?").get(container) as Row;
@@ -23,6 +25,7 @@ export function containerSnapshot(container: string, limit = 400) {
   return {
     container,
     limitC: FROZEN_SEAFOOD.limitC,
+    agreed: agreedProduct(container),
     nodes,
     perNode,
     trusted,
@@ -51,7 +54,7 @@ export function verifyReading(container: string, node: string, seq: number, hash
     attestedBy: attested.map((a) => a.by_node as string),
     trusted: trusted ?? null,
     pubkey: (pubkey?.pubkey as string) ?? null,
-    riskSoFar: scoreRisk(all),
+    riskSoFar: scoreRisk(all, riskConfig(container)),
     anchors,
     agreement: agreement ?? null,
   };

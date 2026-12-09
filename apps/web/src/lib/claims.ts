@@ -1,6 +1,7 @@
 import "server-only";
 import { FROZEN_SEAFOOD, scoreRisk, verifyEvidence } from "@beluga/core";
 import { db } from "./db";
+import { riskConfig } from "./terms";
 import { evidencePack } from "./evidence";
 import { PARTIES, STAGES } from "./roles";
 
@@ -52,7 +53,7 @@ export function claimFile(container: string) {
   return {
     container,
     limitC: limit,
-    risk: scoreRisk(pts),
+    risk: scoreRisk(pts, riskConfig(container)),
     excursions,
     nodeIncidents: outvoted.map((e) => ({ ts: e.ts as string, detail: e.detail as string })),
     custody: STAGES.map((st) => {
