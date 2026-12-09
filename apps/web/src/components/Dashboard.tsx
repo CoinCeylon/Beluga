@@ -17,7 +17,7 @@ const BAND_STYLE: Record<string, string> = {
 };
 const EVENT_ICON: Record<string, string> = {
   door_open: "🚪", agreement: "✍️", escrow_locked: "🔒", handover: "🤝", handover_anchored: "⚓", summary_requested: "📋", summary_signed: "🖊️", escrow_settled: "💸", excursion_start: "🔥", excursion_end: "❄️", sensor_disagreement: "⚠️", sensors_agree: "✅",
-  chain_break: "⛓️", bad_signature: "✖️", key_changed: "🔑", alert: "🔔",
+  chain_break: "⛓️", gap: "🔌", bad_signature: "✖️", key_changed: "🔑", alert: "🔔",
 };
 
 export function Dashboard({ container }: { container: string }) {

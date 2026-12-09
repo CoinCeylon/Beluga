@@ -39,8 +39,9 @@ export function ingest(readings: Reading[], attestations: Attestation[] = []): I
       const dup = db.prepare("SELECT 1 FROM readings WHERE container=? AND node=? AND seq=?").get(r.container, r.node, r.seq);
       if (dup) { res.duplicates++; continue; }
       const sigOk = !!key && verifyReading(r, key.pubkey as string);
-      const prevRow = db.prepare("SELECT hash FROM readings WHERE container=? AND node=? AND seq<? ORDER BY seq DESC LIMIT 1")
-        .get(r.container, r.node, r.seq) as Row | undefined;
+      const before = db.prepare("SELECT hash, ts FROM readings WHERE container=? AND node=? AND seq<? ORDER BY seq DESC LIMIT 2")
+        .all(r.container, r.node, r.seq) as Row[];
+      const prevRow = before[0];
       const expectedPrev = prevRow ? (prevRow.hash as string) : GENESIS_PREV;
       const chainOk = r.prev === expectedPrev;
       const prevDoor = db.prepare("SELECT door FROM readings WHERE container=? AND seq<? ORDER BY seq DESC LIMIT 1").get(r.container, r.seq) as Row | undefined;
@@ -53,6 +54,12 @@ export function ingest(readings: Reading[], attestations: Attestation[] = []): I
       res.accepted++;
       if (!sigOk) { res.badSig++; addEvent(r.container, r.ts, "bad_signature", r.node, `Reading #${r.seq} failed signature check and is excluded.`); }
       if (!chainOk) { res.chainBreaks++; addEvent(r.container, r.ts, "chain_break", r.node, `Reading #${r.seq} does not link to the previous reading. Data may be missing or altered.`); }
+      // A node that was off (power cut, flat battery) comes back later than its usual interval. The chain still links, so nothing
+      // was removed, but the record should show the hole.
+      if (chainOk && before.length === 2) {
+        const gap = Date.parse(r.ts) - Date.parse(before[0].ts as string), usual = Date.parse(before[0].ts as string) - Date.parse(before[1].ts as string);
+        if (usual > 0 && gap > 2.5 * usual) addEvent(r.container, r.ts, "gap", r.node, `Node ${r.node} sent nothing for ${Math.round(gap / 60000)} min (power cut or sensor fault). Its hash chain continues, so no reading was removed.`);
+      }
       if (r.door && !(prevDoor && prevDoor.door) && r.node === "A") addEvent(r.container, r.ts, "door_open", null, "Container door opened.");
       if (!touched.has(r.container)) touched.set(r.container, new Set());
       touched.get(r.container)!.add(r.seq);
