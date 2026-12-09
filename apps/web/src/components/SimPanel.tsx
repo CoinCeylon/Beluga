@@ -4,6 +4,7 @@ import type { SimControl } from "@/lib/types";
 const SCENARIOS: { id: SimControl["scenario"]; label: string; hint: string }[] = [
   { id: "normal", label: "Normal voyage", hint: "Reefer holds −22 °C" },
   { id: "door_open", label: "Open the door", hint: "Short spike at port" },
+  { id: "compressor_weak", label: "Compressor weakening", hint: "Slow warming: alert before the limit" },
   { id: "compressor_fail", label: "Compressor fails", hint: "Real excursion" },
 ];
 const FAULTS: { id: SimControl["fault"]; label: string }[] = [
