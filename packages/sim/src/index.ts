@@ -7,6 +7,7 @@ import {
 } from "@beluga/core";
 import { Container, DEFAULT_CONTROL, type Control } from "./physics.ts";
 import { positionAt, VOYAGE_DAYS } from "@beluga/core";
+import { parseHwNodes, readTemp } from "./sensors.ts";
 
 const CONTAINER = process.env.CONTAINER_ID ?? "MSKU1234567";
 const BASE = (process.env.INGEST_URL ?? "http://localhost:3000/api/ingest").replace(/\/api\/ingest$/, "");
@@ -37,6 +38,8 @@ const buffer: { readings: Reading[]; attestations: Attestation[] } = existsSync(
 const saveOutbox = () => writeFileSync(outboxFile, JSON.stringify(buffer));
 const logFile = join(DATA, `log-${CONTAINER}.jsonl`); // local append-only copy, like the Pi's SQLite
 const box = new Container();
+const hw = parseHwNodes();
+for (const [n, src] of Object.entries(hw)) console.log(`node ${n}: real sensor (${src.kind === "file" ? src.path : src.id ?? "first DS18B20"})`);
 let control: Control = { ...DEFAULT_CONTROL };
 
 let mqtt: { publish: (t: string, m: string, o?: object) => void } | null = null;
@@ -65,6 +68,7 @@ async function pollControl() {
 // End of voyage: each node recomputes the summary from its own log and signs it only if it matches.
 const signedSummaries = new Set<string>();
 const warned = new Set<string>();
+const warnOnce = (key: string, msg: string) => { if (!warned.has(key)) console.error(msg); warned.add(key); };
 async function signSummaryIfAsked() {
   try {
     const res = await fetch(`${BASE}/api/summary?container=${CONTAINER}`);
@@ -114,15 +118,27 @@ async function tick() {
   const minutes = Math.max(1, Math.min(control.speed, 240));
   state.minutes += minutes;
   state.seq += 1;
-  const door = box.step(control, minutes);
+  // Failure-voyage preset: from the set day on, behave as if the compressor failed.
+  const failed = !!control.failAtDay && state.minutes >= control.failAtDay * 24 * 60 && control.scenario === "normal";
+  const effective: Control = failed ? { ...control, scenario: "compressor_fail" } : control;
+  const door = box.step(effective, minutes);
   const ts = new Date(START + state.minutes * 60000).toISOString();
   const pos = positionAt(state.minutes / (VOYAGE_DAYS * 24 * 60));
 
   const fresh: Reading[] = [];
   for (const node of NODE_IDS) {
     if (node === "C" && control.fault === "dead") continue;
+    const sensed = box.sense(node, effective);
+    const src = hw[node];
+    if (src) {
+      // Real probe: its temperature replaces the simulated one. No reading, no signature: the node goes silent.
+      const t = readTemp(src);
+      if (t === undefined) { warnOnce(`hw-${node}`, `node ${node}: sensor not readable, skipping`); continue; }
+      sensed.t_air_c = Math.round(t * 100) / 100;
+      sensed.t_probe_c = sensed.t_air_c;
+    }
     const r = signReading(
-      { v: 1, container: CONTAINER, node, seq: state.seq, ts, ...box.sense(node, control), door, lat: round4(pos.lat), lon: round4(pos.lon), prev: state.prev[node] },
+      { v: 1, container: CONTAINER, node, seq: state.seq, ts, ...sensed, door, lat: round4(pos.lat), lon: round4(pos.lon), prev: state.prev[node] },
       keys[node],
     );
     state.prev[node] = readingHash(r);
@@ -138,7 +154,7 @@ async function tick() {
   saveOutbox();
   for (const r of fresh) mqtt?.publish(`cp/${CONTAINER}/${r.node}/reading`, JSON.stringify(r), { qos: 1 });
 
-  process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${control.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
+  process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${effective.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
 
   if (control.offline) return; // at sea with no link: keep buffering
   try {

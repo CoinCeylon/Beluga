@@ -1,9 +1,10 @@
 import "server-only";
-import { blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, summaryMessage, type NodeId, type VoyageSummary } from "@beluga/core";
+import { VOYAGE_DAYS, blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, summaryMessage, type NodeId, type VoyageSummary } from "@beluga/core";
 import { db } from "./db";
 import { chain, chainEnabled, mnemonic, walletInfo } from "./chainctx";
 import { containerSnapshot } from "./queries";
 import { STAGES, type Role, type StageId } from "./roles";
+import type { Role as ChainRole } from "@beluga/chain";
 
 type Row = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -26,6 +27,13 @@ export async function shipment(container: string) {
   const wallets = chainEnabled()
     ? Object.fromEntries(await Promise.all((["buyer", "seller", "forwarder"] as const).map(async (r) => [r, await walletInfo(r).catch(() => null)])))
     : null;
+  // Self-heal: a fully confirmed handover that isn't anchored yet (failed, or the server restarted) gets anchored now.
+  if (chainEnabled()) {
+    for (const h of hs) {
+      const st = STAGES.find((x) => x.id === h.stage);
+      if (st && h.from_at && h.to_at && !h.anchor_tx) void anchorHandover(container, h.id as number, st.label, st.to as ChainRole, String(h.report_hash), st.id);
+    }
+  }
   return {
     container,
     chainEnabled: chainEnabled(),
@@ -94,6 +102,17 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   const st = STAGES.find((s) => s.id === stage);
   if (!st) throw new Error("Unknown stage");
   if (role !== st.from && role !== st.to) throw new Error(`The ${role} is not part of this handover`);
+  // Custody must follow the real order, or the insurer's "who had the cargo" view would be wrong.
+  const idx = STAGES.findIndex((s) => s.id === stage);
+  if (idx > 0) {
+    const prev = db.prepare("SELECT from_at, to_at FROM handovers WHERE container=? AND stage=?").get(container, STAGES[idx - 1].id) as Row | undefined;
+    if (!prev?.from_at || !prev?.to_at) throw new Error(`Finish "${STAGES[idx - 1].label}" first`);
+  }
+  if (stage === "delivered") {
+    const span = db.prepare("SELECT MIN(ts) a, MAX(ts) b FROM readings WHERE container=?").get(container) as { a: string | null; b: string | null };
+    const days = span.a && span.b ? (Date.parse(span.b) - Date.parse(span.a)) / DAY : 0;
+    if (days < VOYAGE_DAYS - 0.5) throw new Error(`The container is still at sea (day ${Math.floor(days)} of ${VOYAGE_DAYS})`);
+  }
   db.prepare("INSERT OR IGNORE INTO handovers (container, stage, from_role, to_role, created_at) VALUES (?,?,?,?,?)").run(container, stage, st.from, st.to, now());
   let h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row & { id: number };
   if (!h.report) {
@@ -118,14 +137,38 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   event(container, "handover", `${st.label}: ${role} confirmed with fingerprint.`);
 
   if (h.from_at && h.to_at && !h.anchor_tx) {
-    let tx = "offline";
-    if (chainEnabled()) {
-      const c = await chain();
-      // The receiving party anchors; in the demo the buyer's wallet sponsors fees.
-      tx = (await c.anchor(mnemonic("buyer")!, { action: "handover", container, stage, report_hash: h.report_hash as string })).txHash;
+    if (!chainEnabled()) {
+      db.prepare("UPDATE handovers SET anchor_tx='offline' WHERE id=?").run(h.id);
+      event(container, "handover_anchored", `${st.label}: report hash ${String(h.report_hash).slice(0, 12)}… recorded (chain off).`);
+    } else {
+      // Anchoring waits for the wallet's previous transaction to confirm, which can take a minute,
+      // so it runs in the background; the page polls and shows the transaction when it lands.
+      void anchorHandover(container, h.id, st.label, st.to as ChainRole, String(h.report_hash), stage);
     }
-    db.prepare("UPDATE handovers SET anchor_tx=? WHERE id=?").run(tx, h.id);
-    event(container, "handover_anchored", `${st.label}: report hash ${String(h.report_hash).slice(0, 12)}… anchored on Cardano${tx === "offline" ? " (chain off)" : ""}.`);
+  }
+}
+
+const anchoring = new Set<number>();
+async function anchorHandover(container: string, id: number, label: string, payer: ChainRole, reportHash: string, stage: StageId) {
+  if (anchoring.has(id)) return;
+  anchoring.add(id);
+  try {
+    const c = await chain();
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        // The receiving party anchors the report and pays the fee.
+        const { txHash } = await c.anchor(mnemonic(payer)!, { action: "handover", container, stage, report_hash: reportHash });
+        db.prepare("UPDATE handovers SET anchor_tx=? WHERE id=?").run(txHash, id);
+        event(container, "handover_anchored", `${label}: report hash ${reportHash.slice(0, 12)}… anchored on Cardano.`);
+        return;
+      } catch (e) {
+        console.error(`anchor ${stage} attempt ${attempt} failed:`, (e as Error).message);
+        await new Promise((r) => setTimeout(r, 15000));
+      }
+    }
+    event(container, "handover_anchor_failed", `${label}: could not anchor on Cardano. Will retry when the page reloads.`);
+  } finally {
+    anchoring.delete(id);
   }
 }
 

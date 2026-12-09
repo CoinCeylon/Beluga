@@ -1,10 +1,25 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import type { Snapshot } from "@/lib/types";
 
 const COLORS: Record<string, string> = { A: "#38bdf8", B: "#a78bfa", C: "#f472b6" };
 
 export function TempChart({ snap }: { snap: Snapshot }) {
-  const W = 760, H = 260, P = { l: 44, r: 12, t: 12, b: 26 };
+  // Draw at the real pixel width, so labels stay readable on a phone instead of shrinking with the viewBox.
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(760);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(300, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={box} className="w-full"><Chart snap={snap} W={W} /></div>;
+}
+
+function Chart({ snap, W }: { snap: Snapshot; W: number }) {
+  const H = W < 500 ? 220 : 260, P = { l: 40, r: 10, t: 12, b: 26 };
   const pts = snap.trusted;
   if (pts.length < 2) return <div className="h-[260px] grid place-items-center text-sm text-slate-400">Waiting for readings…</div>;
   const s0 = pts[0].seq, s1 = pts.at(-1)!.seq;
@@ -23,20 +38,20 @@ export function TempChart({ snap }: { snap: Snapshot }) {
       {ticks.map((t) => (
         <g key={t}>
           <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#1c2f4a" />
-          <text x={P.l - 6} y={y(t) + 4} textAnchor="end" className="num" fontSize="10" fill="#7b8ba3">{t.toFixed(0)}°</text>
+          <text x={P.l - 6} y={y(t) + 4} textAnchor="end" className="num" fontSize="11" fill="#7b8ba3">{t.toFixed(0)}°</text>
         </g>
       ))}
       {bad.map((p) => (
         <rect key={p.seq} x={x(p.seq) - 2} y={P.t} width={4} height={H - P.t - P.b} fill={p.status === "disagreement" ? "#f472b622" : "#f8717122"} />
       ))}
       <line x1={P.l} x2={W - P.r} y1={y(snap.limitC)} y2={y(snap.limitC)} stroke="#f87171" strokeDasharray="5 4" />
-      <text x={W - P.r} y={y(snap.limitC) - 5} textAnchor="end" fontSize="10" fill="#f87171">limit {snap.limitC} °C</text>
+      <text x={W - P.r} y={y(snap.limitC) - 5} textAnchor="end" fontSize="11" fill="#f87171">limit {snap.limitC} °C</text>
       {["A", "B", "C"].map((n) => (
         <path key={n} d={path(byNode(n))} fill="none" stroke={COLORS[n]} strokeOpacity={0.45} strokeWidth={1.2} />
       ))}
       <path d={path(pts.map((p) => ({ seq: p.seq, v: p.value })))} fill="none" stroke="#e6f1ff" strokeWidth={2.2} />
-      <text x={P.l} y={H - 6} fontSize="10" fill="#7b8ba3" className="num">{pts[0].ts.slice(0, 16).replace("T", " ")}</text>
-      <text x={W - P.r} y={H - 6} fontSize="10" fill="#7b8ba3" textAnchor="end" className="num">{pts.at(-1)!.ts.slice(0, 16).replace("T", " ")} UTC</text>
+      <text x={P.l} y={H - 6} fontSize="11" fill="#7b8ba3" className="num">{pts[0].ts.slice(0, 16).replace("T", " ")}</text>
+      <text x={W - P.r} y={H - 6} fontSize="11" fill="#7b8ba3" textAnchor="end" className="num">{pts.at(-1)!.ts.slice(0, 16).replace("T", " ")} UTC</text>
     </svg>
   );
 }

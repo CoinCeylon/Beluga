@@ -18,4 +18,4 @@ packages/*/data/
 contracts/midnight/src/managed/*/keys/
 contracts/midnight/data/
 cloudflared.exe
-
+cloudflared

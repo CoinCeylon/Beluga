@@ -66,7 +66,7 @@ export function Dashboard({ container }: { container: string }) {
           sub={`${snap?.totals.attestOk ?? 0} peer countersignatures`} tone="text-ok" />
       </section>
 
-      <section className="grid lg:grid-cols-3 gap-5">
+      <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className="panel p-4 lg:col-span-2">
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-medium">Air temperature</h2>
@@ -110,7 +110,7 @@ export function Dashboard({ container }: { container: string }) {
         </div>
       </section>
 
-      <section className="grid lg:grid-cols-2 gap-5">
+      <section className="grid lg:grid-cols-2 gap-5 [&>*]:min-w-0">
         <div className="panel p-4">
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-medium">Inside the reefer</h2>
@@ -125,7 +125,7 @@ export function Dashboard({ container }: { container: string }) {
         </div>
       </section>
 
-      <section className="grid lg:grid-cols-3 gap-5">
+      <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className="panel p-4 lg:col-span-2">
           <h2 className="font-medium mb-3">Evidence log</h2>
           <ul className="divide-y divide-line max-h-80 overflow-auto">

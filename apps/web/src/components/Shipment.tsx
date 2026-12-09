@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import EvidencePanel from "./EvidencePanel";
 import { fingerprint } from "@/lib/fingerprint";
 import { PARTIES, type Role } from "@/lib/roles";
 
@@ -111,18 +112,19 @@ export function Shipment({ container }: { container: string }) {
 
       <Card n={3} title="Handovers" done={!!delivered?.anchor_tx}>
         <ol className="space-y-3">
-          {s?.handovers.map((h) => {
+          {s?.handovers.map((h, i, all) => {
             const mine = role === h.from || role === h.to;
             const myDone = (role === h.from && h.from_at) || (role === h.to && h.to_at);
+            const ready = i === 0 || !!(all[i - 1].from_at && all[i - 1].to_at); // custody goes in order
             return (
               <li key={h.id} className="rounded-lg border border-line p-3 text-sm space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span>{h.anchor_tx ? "✅" : h.from_at || h.to_at ? "🟡" : "⚪"} {h.label}</span>
-                  {mine && !myDone && a?.lock_tx && <Btn small busy={busy?.includes(h.id)} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>}
+                  {mine && !myDone && ready && a?.lock_tx && <Btn small busy={busy?.includes(h.id)} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>}
                 </div>
                 <p className="text-xs text-slate-500">{PARTIES[h.from].name}{h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ""}{h.from_at ? " · handed over" : ""}{h.to_at && h.from !== h.to ? " · received" : ""}</p>
                 {h.report && (
-                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx && <TxLink tx={h.anchor_tx} />}</p>
+                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : h.from_at && h.to_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
                 )}
               </li>
             );
@@ -147,6 +149,8 @@ export function Shipment({ container }: { container: string }) {
           <Btn busy={busy?.startsWith("close")} onClick={() => act("close")}>Close voyage and ask nodes to sign</Btn>
         ) : <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>}
       </Card>
+
+      <EvidencePanel container={container} />
     </main>
   );
 }

@@ -1,10 +1,11 @@
 // Small CLI to try the escrow on Preprod without the app.
 //   pnpm --filter @beluga/chain cli wallets      create demo wallets (data/wallets.json) and show addresses + balances
+//   pnpm --filter @beluga/chain cli fund         buyer sends 100 tADA each to seller and forwarder (they pay their own fees)
 //   pnpm --filter @beluga/chain cli demo         lock 20 tADA, sign a summary with 2 test node keys, settle
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { publicKeyHex, signHex, summaryMessage, blake2b256Hex, type VoyageSummary } from "@beluga/core";
-import { EXPLORER, ROLES, SCRIPT_ADDRESS, lock, newMnemonic, settle, wallet, type Role, type Terms } from "./escrow.ts";
+import { EXPLORER, ROLES, SCRIPT_ADDRESS, lock, newMnemonic, send, settle, wallet, type Role, type Terms } from "./escrow.ts";
 
 const DATA = process.env.BELUGA_DATA ?? join(process.cwd(), "data");
 mkdirSync(DATA, { recursive: true });
@@ -56,3 +57,9 @@ if (cmd === "demo") {
     }
   }
 }
+
+if (cmd === "fund") {
+  const res = await send(ws.buyer, [info.seller.address, info.forwarder.address].map((address) => ({ address, lovelace: 100_000_000 })));
+  console.log("fund:", EXPLORER + res.txHash);
+}
+

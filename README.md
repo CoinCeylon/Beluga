@@ -51,6 +51,8 @@ flowchart LR
 
 For this hackathon the three in-container nodes are **simulated** (`packages/sim`). The simulator runs on a laptop or a Raspberry Pi 4 and produces exactly what real nodes would: ed25519-signed readings, a blake2b hash chain per node, peer countersignatures, and an offline outbox. The production design uses three Raspberry Pis with probes in a self-regulated case; see `docs/`.
 
+**Real sensors drop in.** The server only checks signatures and hash chains, so a real node can replace a simulated one at any time. On a Raspberry Pi with DS18B20 probes, `HW_NODES="A:ds18b20" pnpm sim` makes node A read a real probe while B and C stay simulated. An ESP32 can also join by sending the same signed payload. Wiring and the payload format: [docs/HARDWARE-NODE.md](docs/HARDWARE-NODE.md).
+
 ## Run it
 
 Requires Node.js 22.12 or newer (22 LTS or 24) and pnpm. No VPS is needed: everything runs on one laptop, and Cardano Preprod is reached through Koios, which needs no API key.
@@ -79,7 +81,8 @@ Everything except the Midnight compiler runs natively in PowerShell.
 2. `npm install -g pnpm`
 3. `pnpm install`, then `pnpm dev` and `pnpm sim` in two terminals.
 4. Aiken (Cardano contract): `npm install -g @aiken-lang/aiken`, then `cd contracts/aiken` and `aiken check`.
-5. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
+5. **Phone on stage (HTTPS for fingerprints):** install the tunnel once with `winget install --id Cloudflare.cloudflared`, or download `cloudflared.exe` and put it in the repo root (it is git-ignored; `pnpm tunnel` finds it there). For the demo run `pnpm build`, then `pnpm start` in one terminal, `pnpm sim` in a second and `pnpm tunnel` in a third. Open the `https://….trycloudflare.com` address it prints on the phone. The address changes each time, and passkeys are tied to it, so the first action on a new address asks to set up the fingerprint again.
+6. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
 
 ## Layout
 
@@ -92,6 +95,17 @@ contracts/aiken  Cardano escrow (in progress)
 contracts/midnight  Midnight compliance contract (planned)
 infra            Optional MQTT broker
 ```
+
+## Evidence pack
+
+`GET /api/evidence/<container>` (the "Download evidence pack" button on the shipment page) returns every signed reading, countersignature, summary signature, handover report and escrow transaction in one JSON file. Anyone can re-check it without trusting the Beluga server:
+
+```bash
+pnpm verify-evidence beluga-evidence-MSKU1234567.json            # signatures, hash chains, 2-of-3 summary, report hashes
+pnpm verify-evidence beluga-evidence-MSKU1234567.json --online   # also matches the anchors, lock and settle on Cardano Preprod
+```
+
+Change one temperature in the file and the signature, hash-chain and summary checks fail.
 
 ## Reading format
 

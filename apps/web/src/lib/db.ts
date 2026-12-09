@@ -9,7 +9,8 @@ mkdirSync(DIR, { recursive: true });
 const g = globalThis as unknown as { __belugaDb?: DatabaseSync };
 
 function open() {
-  const db = new DatabaseSync(join(DIR, "beluga.db"));
+  // timeout: wait for a lock instead of failing. `next build` opens the database from several workers at once.
+  const db = new DatabaseSync(join(DIR, "beluga.db"), { timeout: 10_000 });
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS nodes (
