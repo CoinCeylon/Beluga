@@ -17,7 +17,7 @@ export const DEFAULT_CONTROL: Control = { scenario: "normal", fault: "none", off
 
 const SETPOINT = -22;
 // Door-end node runs a little warmer than the evaporator end, like a real reefer.
-const OFFSET: Record<NodeId, number> = { A: -0.3, B: 0, C: 0.6 };
+export const OFFSET: Record<NodeId, number> = { A: -0.3, B: 0, C: 0.6 };
 
 /** Shared cargo air temperature; evolves each tick from the scenario. */
 export class Container {
@@ -47,6 +47,11 @@ export class Container {
       this.air += (SETPOINT - this.air) * Math.min(0.35 * (minutes / 30), 1); // recovers to setpoint
     }
     return this.doorTicks > 0;
+  }
+
+  /** A real probe leads: set the shared air so that `node` would read `t`, and the simulated nodes sit around it. */
+  follow(node: NodeId, t: number) {
+    this.air = t - OFFSET[node];
   }
 
   sense(node: NodeId, c: Control) {
