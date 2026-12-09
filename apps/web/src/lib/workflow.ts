@@ -1,5 +1,5 @@
 import "server-only";
-import { blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, summaryMessage, type NodeId, type VoyageSummary } from "@beluga/core";
+import { VOYAGE_DAYS, blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, summaryMessage, type NodeId, type VoyageSummary } from "@beluga/core";
 import { db } from "./db";
 import { chain, chainEnabled, mnemonic, walletInfo } from "./chainctx";
 import { containerSnapshot } from "./queries";
@@ -102,6 +102,17 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   const st = STAGES.find((s) => s.id === stage);
   if (!st) throw new Error("Unknown stage");
   if (role !== st.from && role !== st.to) throw new Error(`The ${role} is not part of this handover`);
+  // Custody must follow the real order, or the insurer's "who had the cargo" view would be wrong.
+  const idx = STAGES.findIndex((s) => s.id === stage);
+  if (idx > 0) {
+    const prev = db.prepare("SELECT from_at, to_at FROM handovers WHERE container=? AND stage=?").get(container, STAGES[idx - 1].id) as Row | undefined;
+    if (!prev?.from_at || !prev?.to_at) throw new Error(`Finish "${STAGES[idx - 1].label}" first`);
+  }
+  if (stage === "delivered") {
+    const span = db.prepare("SELECT MIN(ts) a, MAX(ts) b FROM readings WHERE container=?").get(container) as { a: string | null; b: string | null };
+    const days = span.a && span.b ? (Date.parse(span.b) - Date.parse(span.a)) / DAY : 0;
+    if (days < VOYAGE_DAYS - 0.5) throw new Error(`The container is still at sea (day ${Math.floor(days)} of ${VOYAGE_DAYS})`);
+  }
   db.prepare("INSERT OR IGNORE INTO handovers (container, stage, from_role, to_role, created_at) VALUES (?,?,?,?,?)").run(container, stage, st.from, st.to, now());
   let h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row & { id: number };
   if (!h.report) {

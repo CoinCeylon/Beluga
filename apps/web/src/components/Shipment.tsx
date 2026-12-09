@@ -112,14 +112,15 @@ export function Shipment({ container }: { container: string }) {
 
       <Card n={3} title="Handovers" done={!!delivered?.anchor_tx}>
         <ol className="space-y-3">
-          {s?.handovers.map((h) => {
+          {s?.handovers.map((h, i, all) => {
             const mine = role === h.from || role === h.to;
             const myDone = (role === h.from && h.from_at) || (role === h.to && h.to_at);
+            const ready = i === 0 || !!(all[i - 1].from_at && all[i - 1].to_at); // custody goes in order
             return (
               <li key={h.id} className="rounded-lg border border-line p-3 text-sm space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span>{h.anchor_tx ? "✅" : h.from_at || h.to_at ? "🟡" : "⚪"} {h.label}</span>
-                  {mine && !myDone && a?.lock_tx && <Btn small busy={busy?.includes(h.id)} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>}
+                  {mine && !myDone && ready && a?.lock_tx && <Btn small busy={busy?.includes(h.id)} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>}
                 </div>
                 <p className="text-xs text-slate-500">{PARTIES[h.from].name}{h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ""}{h.from_at ? " · handed over" : ""}{h.to_at && h.from !== h.to ? " · received" : ""}</p>
                 {h.report && (
