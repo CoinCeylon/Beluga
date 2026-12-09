@@ -26,6 +26,7 @@ export default async function Insurer({ searchParams }: { searchParams: Promise<
           <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Insurer · read only</p>
           <h1 className="text-2xl font-semibold">Claim file <span className="num text-ice">{container}</span></h1>
           <p className="text-sm text-slate-400">Limit {f.limitC} °C. Every figure below comes from node-signed readings; nothing here can be edited by the shipper or by Beluga.</p>
+          <a href={`/insurer/report?c=${container}`} className="mt-2 inline-block rounded-lg border border-line px-3 py-1.5 text-sm text-ice">Claim report (print or PDF)</a>
         </header>
 
         <section className="grid grid-cols-2 md:grid-cols-4 gap-3">

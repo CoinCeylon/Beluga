@@ -70,6 +70,11 @@ test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ 
 
   await page.goto("/insurer");
   await expect(page.getByText("No excursion")).toBeVisible();
+
+  await page.getByRole("link", { name: /Claim report/ }).click();
+  await expect(page.getByRole("heading", { name: "What happened" })).toBeVisible();
+  await expect(page.getByText(/escrow settled automatically/)).toBeVisible();
+  await expect(page.getByText(/seal MLCN4471203/).first()).toBeVisible();
 });
 
 test("a refused handover is marked disputed and custody moves on", async ({ page }) => {
@@ -109,4 +114,6 @@ test("a refused handover is marked disputed and custody moves on", async ({ page
 
   await page.goto("/insurer");
   await expect(page.getByText(/Disputed by Lanka Reefer Logistics/)).toBeVisible();
+  await page.goto("/insurer/report");
+  await expect(page.getByText(/was disputed by Lanka Reefer Logistics/)).toBeVisible();
 });
