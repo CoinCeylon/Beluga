@@ -17,3 +17,5 @@ apps/web/CLAUDE.md
 packages/*/data/
 contracts/midnight/src/managed/*/keys/
 contracts/midnight/data/
+cloudflared.exe
+
