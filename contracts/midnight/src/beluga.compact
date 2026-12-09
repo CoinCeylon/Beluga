@@ -7,10 +7,10 @@
 // Temperatures are encoded as Uint<16>: enc = round((t_c + 60) * 10), so
 // -18.0 °C -> 420 and -22.4 °C -> 376.
 //
-// Status: written against Compact language 0.29 (compiler toolchain 0.37.0).
-// NOT compiled yet: compile in WSL 2 with `compact compile src/beluga.compact src/managed/beluga`.
+// Status: Compact language 0.28 (compiler toolchain 0.36.1, compact-runtime 0.21). midnight-js 5.0.1
+// does not accept contracts from toolchain 0.37 yet. Compile steps are in DEPLOY.md.
 
-pragma language_version 0.29;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 
