@@ -59,6 +59,7 @@ export function claimFile(container: string) {
     custody: STAGES.map((st) => {
       const h = hs.find((x) => x.stage === st.id);
       return { label: st.label, from: PARTIES[st.from].org, to: PARTIES[st.to].org, voyageTime: at(st.id), confirmed: !!(h?.from_at && h?.to_at), anchorTx: (h?.anchor_tx as string) ?? null,
+        seal: h?.report ? (JSON.parse(h.report as string).seal_no as string | undefined) ?? null : null,
         dispute: h?.disputed_by ? { by: PARTIES[h.disputed_by as keyof typeof PARTIES]?.org ?? String(h.disputed_by), reason: String(h.dispute_reason) } : null };
     }),
     escrow: a ? { amountAda: Number(a.amount_lovelace) / 1e6, lockTx: a.lock_tx as string | null, settleTx: a.settle_tx as string | null, settle: a.settle_json ? JSON.parse(a.settle_json as string) : null } : null,

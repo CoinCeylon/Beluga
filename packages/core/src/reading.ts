@@ -4,6 +4,13 @@ import { blake2b256Hex, signHex, verifyHex } from "./crypto.ts";
 export type NodeId = "A" | "B" | "C";
 export const NODE_IDS: NodeId[] = ["A", "B", "C"];
 
+/** Where each node sits in the reefer. Temperature differs by 4–7 °C across a loaded container, worst at the door. */
+export const NODE_POSITIONS: Record<NodeId, string> = {
+  A: "front, near the reefer unit",
+  B: "middle of the load",
+  C: "door end, warmest spot",
+};
+
 /** One signed sensor reading, as a node sends it. Matches the interface contract in guide 11. */
 export interface Reading {
   v: 1;

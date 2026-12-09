@@ -27,6 +27,7 @@ export function Shipment({ container }: { container: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [refusing, setRefusing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [seal, setSeal] = useState("");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/shipments/${container}`, { cache: "no-store" });
@@ -66,6 +67,7 @@ export function Shipment({ container }: { container: string }) {
   const canSign = a && ((role === "forwarder" && !a.forwarder_at) || (role === "buyer" && !a.buyer_at));
   const allSigned = a && a.seller_at && a.forwarder_at && a.buyer_at;
   const delivered = s?.handovers.find((h) => h.id === "delivered");
+  const sealNo = s?.handovers.find((h) => h.id === "sealed")?.report?.seal_no as string | undefined;
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
@@ -100,7 +102,7 @@ export function Shipment({ container }: { container: string }) {
             <ul className="text-xs space-y-1">
               {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅" : "⏳"} {PARTIES[r].org}</li>))}
             </ul>
-            <p className="text-[11px] text-slate-500 num">Node keys in terms: {a.terms.nodeKeys.map((k) => k.slice(0, 8)).join(" · ")}</p>
+            <p className="text-[11px] text-slate-500 num">Node keys in terms: {a.terms.nodeKeys.map((k, i) => `${"ABC"[i]} ${k.slice(0, 8)}`).join(" · ")}</p>
             {canSign && <Btn busy={busy?.startsWith("sign")} onClick={() => act("sign")}>Sign terms</Btn>}
           </div>
         )}
@@ -129,7 +131,11 @@ export function Shipment({ container }: { container: string }) {
                   {open && (
                     <span className="flex gap-2">
                       {otherDone && h.from !== h.to && <button className="rounded-lg border border-warn/60 px-3 py-1 text-xs text-warn" onClick={() => { setRefusing(refusing === h.id ? null : h.id); setReason(""); }}>Refuse</button>}
-                      <Btn small busy={busy?.includes(`"stage":"${h.id}"`) && busy.startsWith("handover")} onClick={() => act("handover", { stage: h.id })}>Confirm</Btn>
+                      {h.id === "sealed" && role === "seller" && !h.report && (
+                        <input value={seal} onChange={(e) => setSeal(e.target.value.toUpperCase())} maxLength={20} placeholder="Seal no." aria-label="Container seal number"
+                          className="w-28 rounded-lg border border-line bg-deep px-2 py-1 text-xs num" />
+                      )}
+                      <Btn small busy={busy?.includes(`"stage":"${h.id}"`) && busy.startsWith("handover")} onClick={() => act("handover", { stage: h.id, ...(h.id === "sealed" ? { sealNo: seal } : {}) })}>Confirm</Btn>
                     </span>
                   )}
                 </div>
@@ -144,8 +150,11 @@ export function Shipment({ container }: { container: string }) {
                 {h.disputed_at && (
                   <p className="text-xs text-warn">Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;{h.dispute_reason}&rdquo;. The node evidence stays on record and settlement can still run.</p>
                 )}
+                {h.id === "delivered" && sealNo && !h.to_at && (role === "buyer" || role === "forwarder") && (
+                  <p className="text-xs text-slate-300">Check the door seal before confirming: it should read <span className="num text-ice">{sealNo}</span>, as recorded at packing.</p>
+                )}
                 {h.report && (
-                  <p className="text-xs text-slate-400">At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
+                  <p className="text-xs text-slate-400">{h.report.seal_no ? <>Seal <span className="num text-slate-200">{String(h.report.seal_no)}</span> · </> : null}At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
                 )}
               </li>
             );

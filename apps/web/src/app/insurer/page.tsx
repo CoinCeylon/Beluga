@@ -64,7 +64,7 @@ export default async function Insurer({ searchParams }: { searchParams: Promise<
                 <span>{c.dispute ? "⚠️" : c.confirmed ? "✅" : "⏳"}</span>
                 <span>
                   <span className="font-medium">{c.label}</span>
-                  <span className="block text-xs text-slate-400">{c.from} → {c.to}</span>
+                  <span className="block text-xs text-slate-400">{c.from} → {c.to}{c.seal ? <> · seal <span className="num">{c.seal}</span></> : null}</span>
                 </span>
                 {c.dispute ? (
                   <>

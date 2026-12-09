@@ -148,7 +148,10 @@ export async function lockFunds(container: string) {
   return tx;
 }
 
-export async function confirmHandover(container: string, stage: StageId, role: Role) {
+/** Container seal numbers look like "MLCN4471203" or "ML-CN 4471203": letters, digits, spaces and dashes. */
+const SEAL = /^[A-Z0-9][A-Z0-9 -]{3,19}$/;
+
+export async function confirmHandover(container: string, stage: StageId, role: Role, sealNo?: string) {
   const st = STAGES.find((s) => s.id === stage);
   if (!st) throw new Error("Unknown stage");
   if (role !== st.from && role !== st.to) throw new Error(`The ${role} is not part of this handover`);
@@ -167,6 +170,13 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   if (existing?.disputed_at) throw new Error("This handover is disputed; the record is closed");
   db.prepare("INSERT OR IGNORE INTO handovers (container, stage, from_role, to_role, created_at) VALUES (?,?,?,?,?)").run(container, stage, st.from, st.to, now());
   let h = db.prepare("SELECT * FROM handovers WHERE container=? AND stage=?").get(container, stage) as Row & { id: number };
+  let seal: string | null = null;
+  if (stage === "sealed" && !h.report) {
+    // The seller seals the container and records the seal number first; the forwarder checks it before signing.
+    if (role !== "seller") throw new Error("The seller confirms packing first, with the container seal number");
+    seal = (sealNo ?? "").trim().toUpperCase();
+    if (!SEAL.test(seal)) throw new Error("Enter the container seal number (4 to 20 letters or digits)");
+  }
   if (!h.report) {
     // Freeze the evidence at the moment of the first confirmation.
     const snap = containerSnapshot(container, 5);
@@ -178,6 +188,7 @@ export async function confirmHandover(container: string, stage: StageId, role: R
       degree_minutes: snap.risk.degreeMinutes, readings: rows.length,
       readings_root: rows.length ? (await import("@beluga/core")).readingsRoot(rows) : null,
       position: snap.position,
+      ...(seal ? { seal_no: seal } : {}),
     };
     const hash = blake2b256Hex(canonicalBytes(report));
     db.prepare("UPDATE handovers SET report=?, report_hash=? WHERE id=?").run(JSON.stringify(report), hash, h.id);
