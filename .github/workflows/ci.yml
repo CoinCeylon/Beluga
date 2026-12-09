@@ -20,6 +20,8 @@ jobs:
         run: pnpm test
       - name: Type-check web app
         run: pnpm --filter @beluga/web typecheck
+      - name: Production build of the web app
+        run: pnpm build
 
   aiken:
     runs-on: ubuntu-latest
