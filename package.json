@@ -13,6 +13,6 @@
     "sim": "pnpm --filter @beluga/sim start",
     "test": "pnpm -r test",
     "start": "pnpm --filter @beluga/web start",
-    "tunnel": "cloudflared tunnel --url http://localhost:3000"
+    "tunnel": "node scripts/tunnel.mjs"
   }
 }
