@@ -19,4 +19,5 @@ export interface SimControl {
   offline: boolean;
   paused: boolean;
   speed: number;
+  failAtDay?: number | null; // failure-voyage preset: the compressor dies on this voyage day
 }

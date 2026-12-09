@@ -118,14 +118,17 @@ async function tick() {
   const minutes = Math.max(1, Math.min(control.speed, 240));
   state.minutes += minutes;
   state.seq += 1;
-  const door = box.step(control, minutes);
+  // Failure-voyage preset: from the set day on, behave as if the compressor failed.
+  const failed = !!control.failAtDay && state.minutes >= control.failAtDay * 24 * 60 && control.scenario === "normal";
+  const effective: Control = failed ? { ...control, scenario: "compressor_fail" } : control;
+  const door = box.step(effective, minutes);
   const ts = new Date(START + state.minutes * 60000).toISOString();
   const pos = positionAt(state.minutes / (VOYAGE_DAYS * 24 * 60));
 
   const fresh: Reading[] = [];
   for (const node of NODE_IDS) {
     if (node === "C" && control.fault === "dead") continue;
-    const sensed = box.sense(node, control);
+    const sensed = box.sense(node, effective);
     const src = hw[node];
     if (src) {
       // Real probe: its temperature replaces the simulated one. No reading, no signature: the node goes silent.
@@ -151,7 +154,7 @@ async function tick() {
   saveOutbox();
   for (const r of fresh) mqtt?.publish(`cp/${CONTAINER}/${r.node}/reading`, JSON.stringify(r), { qos: 1 });
 
-  process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${control.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
+  process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${effective.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
 
   if (control.offline) return; // at sea with no link: keep buffering
   try {
