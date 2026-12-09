@@ -1,6 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 
 const C = "MSKU1234567";
+const OPERATOR_CODE = "OPER-ATOR1"; // matches BELUGA_OPERATOR_CODE in playwright.config.ts
 
 async function passkeys(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -9,111 +10,167 @@ async function passkeys(page: Page) {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
 }
+
+/** A fresh browser with its own authenticator, enrolled with an invite code (or signed in if it already has a passkey). */
+async function enrol(browser: Browser, code: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await passkeys(page);
+  await page.goto(`/signin?code=${code}`);
+  await page.getByRole("button", { name: "Set up my fingerprint" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/signin"));
+  return page;
+}
+
+type Party = "Seller" | "Freight forwarder" | "Buyer";
+/** The operator plus one browser per company, each signed in to its own account. */
+async function parties(browser: Browser) {
+  const op = await enrol(browser, OPERATOR_CODE);
+  const invite = async (role: string) => (await (await op.request.post("/api/operator", { data: { action: "invite", role } })).json()).code as string;
+  const pages: Record<Party, Page> = {
+    Seller: await enrol(browser, await invite("seller")),
+    "Freight forwarder": await enrol(browser, await invite("forwarder")),
+    Buyer: await enrol(browser, await invite("buyer")),
+  };
+  return { op, pages, invite };
+}
+
 const control = (page: Page, body: object) => page.request.post("/api/sim/control", { data: { container: C, ...body } });
 const snapshot = async (page: Page) => (await page.request.get(`/api/containers/${C}`)).json();
 
-test("live dashboard shows three verified nodes", async ({ page }) => {
-  await control(page, { speed: 240 });
-  await page.goto("/");
-  await expect(page.getByText("Nodes in the container")).toBeVisible();
-  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
-  await expect.poll(async () => { const s = await snapshot(page); return s.totals.readings > 0 && s.totals.sigOk === s.totals.readings; }).toBe(true);
-});
-
-test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ page }) => {
-  await passkeys(page);
-  await page.request.post("/api/sim/reset", { data: { container: C } });
-  await control(page, { speed: 240 });
-  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
-  await page.goto("/shipment");
-  const role = (name: string) => page.getByRole("button", { name, exact: true }).click();
-  const act = async (name: string | RegExp, scope = page.locator("main")) => {
-    await scope.getByRole("button", { name }).first().click();
+/** Acts on the current party's page: `role(...)` switches browser, `act` clicks and waits for the fingerprint round trip. */
+function actor(pages: Record<Party, Page>) {
+  let page = pages.Seller;
+  const role = async (name: Party) => { page = pages[name]; await page.goto("/shipment"); };
+  const act = async (name: string | RegExp, scope?: (p: Page) => ReturnType<Page["locator"]>) => {
+    await (scope ? scope(page) : page.locator("main")).getByRole("button", { name }).first().click();
     await expect(page.locator("main button:disabled")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator("header p.text-bad")).toHaveCount(0);
   };
-  const handover = (label: string) => act("Confirm", page.locator("li", { hasText: label }));
+  return { role, act, page: () => page };
+}
+
+test("live dashboard shows three verified nodes", async ({ browser }) => {
+  const op = await enrol(browser, OPERATOR_CODE);
+  await control(op, { speed: 240 });
+  await op.goto("/");
+  await expect(op.getByText("Nodes in the container")).toBeVisible();
+  await expect(op.getByText("Demo control")).toBeVisible();
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+  await expect.poll(async () => { const s = await snapshot(op); return s.totals.readings > 0 && s.totals.sigOk === s.totals.readings; }).toBe(true);
+});
+
+test("each company only gets its own steps; strangers get nothing", async ({ browser, request }) => {
+  const { pages, invite } = await parties(browser);
+  // Not signed in: pages send you to sign in, data and controls are refused.
+  const anon = await (await browser.newContext()).newPage();
+  await anon.goto("/shipment");
+  await expect(anon).toHaveURL(/\/signin/);
+  expect((await request.get(`/api/shipments/${C}`)).status()).toBe(401);
+  expect((await request.get(`/api/containers/${C}`)).status()).toBe(401);
+  expect((await request.post("/api/sim/control", { data: { container: C, paused: true } })).status()).toBe(401);
+  expect((await request.post(`/api/shipments/${C}`, { data: { action: "lock", role: "buyer" } })).status()).toBe(401);
+  // A company can't run the site or act without its own fingerprint, whatever role it claims.
+  const seller = pages.Seller;
+  expect((await seller.request.post("/api/operator", { data: { action: "invite", role: "buyer" } })).status()).toBe(403);
+  expect((await seller.request.post("/api/sim/control", { data: { container: C, paused: true } })).status()).toBe(403);
+  const forged = await seller.request.post(`/api/shipments/${C}`, { data: { action: "lock", role: "buyer" } });
+  expect(forged.status()).toBe(400);
+  expect((await forged.json()).error).toMatch(/Fingerprint confirmation required/);
+  await seller.goto("/");
+  await expect(seller.getByText("Demo control")).toHaveCount(0);
+  // An invite code works once.
+  const code = await invite("insurer");
+  await enrol(browser, code);
+  const again = await (await browser.newContext()).newPage();
+  await again.goto(`/signin?code=${code}`);
+  await expect(again.locator("main [role=alert]")).toContainText("not valid");
+});
+
+test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ browser }) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post("/api/sim/reset", { data: { container: C } });
+  await control(op, { speed: 240 });
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+  const { role, act, page } = actor(pages);
+  const handover = (label: string) => act("Confirm", (p) => p.locator("li", { hasText: label }));
 
   await role("Seller");
   await act(/Propose terms/);
   await role("Freight forwarder");
   await act("Sign terms");
   await role("Buyer");
+  await expect(page().getByRole("button", { name: /Propose terms/ })).toHaveCount(0);
   await act("Sign terms");
   await act(/Lock \d+ tADA/);
-  await expect(page.getByText(/locked/i).first()).toBeVisible();
+  await expect(page().getByText(/locked/i).first()).toBeVisible();
 
   await role("Seller");
-  await page.getByLabel("Container seal number").fill("MLCN4471203");
+  await expect(page().getByRole("button", { name: /Lock/ })).toHaveCount(0);
+  await page().getByLabel("Container seal number").fill("MLCN4471203");
   await handover("Packed and sealed");
-  await expect(page.getByText("MLCN4471203").first()).toBeVisible();
+  await expect(page().getByText("MLCN4471203").first()).toBeVisible();
   await role("Freight forwarder");
   await handover("Packed and sealed");
   await handover("Loaded on vessel");
 
   // Delivery is refused while the ship is at sea.
-  await page.locator("li", { hasText: "Delivered to buyer" }).getByRole("button", { name: "Confirm" }).click();
-  await expect(page.locator("header p.text-bad")).toContainText("still at sea");
+  await page().locator("li", { hasText: "Delivered to buyer" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(page().locator("header p.text-bad")).toContainText("still at sea");
 
-  await expect.poll(async () => (await snapshot(page)).readings.at(-1)?.ts ?? "", { timeout: 120_000, intervals: [2000] }).toMatch(/^2026-12-2[2-9]/);
+  await expect.poll(async () => (await snapshot(op)).readings.at(-1)?.ts ?? "", { timeout: 120_000, intervals: [2000] }).toMatch(/^2026-12-2[2-9]/);
+  await role("Freight forwarder");
   await handover("Delivered to buyer");
   await role("Buyer");
   await handover("Delivered to buyer");
   await act(/Close voyage/);
-  await expect(page.getByRole("button", { name: "Release payment" })).toBeVisible({ timeout: 30_000 });
+  await expect(page().getByRole("button", { name: "Release payment" })).toBeVisible({ timeout: 30_000 });
   await act("Release payment");
-  await expect(page.getByText("to the seller").first()).toBeVisible();
+  await expect(page().getByText("to the seller").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Check it now" }).click();
-  await expect(page.getByText("Reading signatures")).toBeVisible();
-  await expect(page.locator("main li .text-bad")).toHaveCount(0);
+  await page().getByRole("button", { name: "Check it now" }).click();
+  await expect(page().getByText("Reading signatures")).toBeVisible();
+  await expect(page().locator("main li .text-bad")).toHaveCount(0);
 
-  await page.goto("/insurer");
-  await expect(page.getByText("No excursion")).toBeVisible();
+  await page().goto("/insurer");
+  await expect(page().getByText("No excursion")).toBeVisible();
 
-  await page.getByRole("link", { name: /Claim report/ }).click();
-  await expect(page.getByRole("heading", { name: "What happened" })).toBeVisible();
-  await expect(page.getByText(/escrow settled automatically/)).toBeVisible();
-  await expect(page.getByText(/seal MLCN4471203/).first()).toBeVisible();
+  await page().getByRole("link", { name: /Claim report/ }).click();
+  await expect(page().getByRole("heading", { name: "What happened" })).toBeVisible();
+  await expect(page().getByText(/escrow settled automatically/)).toBeVisible();
+  await expect(page().getByText(/seal MLCN4471203/).first()).toBeVisible();
 });
 
-test("a refused handover is marked disputed and custody moves on", async ({ page }) => {
-  await passkeys(page);
-  await page.request.post("/api/sim/reset", { data: { container: C } });
-  await control(page, { speed: 60 });
-  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
-  await page.goto("/shipment");
-  const role = (name: string) => page.getByRole("button", { name, exact: true }).click();
-  const act = async (name: string | RegExp, scope = page.locator("main")) => {
-    await scope.getByRole("button", { name }).first().click();
-    await expect(page.locator("main button:disabled")).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.locator("header p.text-bad")).toHaveCount(0);
-  };
-  const sealed = page.locator("li", { hasText: "Packed and sealed" });
+test("a refused handover is marked disputed and custody moves on", async ({ browser }) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post("/api/sim/reset", { data: { container: C } });
+  await control(op, { speed: 60 });
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+  const { role, act, page } = actor(pages);
+  const sealed = (p: Page) => p.locator("li", { hasText: "Packed and sealed" });
 
   // Agreement wizard: the seller sets their own amount and bands.
   await role("Seller");
-  await page.getByLabel("Payment locked by the buyer (tADA)").fill("40");
-  await page.getByLabel("Band 2 seller percent").fill("90");
+  await page().getByLabel("Payment locked by the buyer (tADA)").fill("40");
+  await page().getByLabel("Band 2 seller percent").fill("90");
   await act(/Propose terms \(40 tADA\)/);
-  await expect(page.getByText("90%", { exact: true })).toBeVisible();
+  await expect(page().getByText("90%", { exact: true })).toBeVisible();
   await role("Freight forwarder"); await act("Sign terms");
   await role("Buyer"); await act("Sign terms"); await act(/Lock 40 tADA/);
   await role("Seller");
-  await page.getByLabel("Container seal number").fill("MLCN4471203");
+  await page().getByLabel("Container seal number").fill("MLCN4471203");
   await act("Confirm", sealed);
 
   await role("Freight forwarder");
-  await sealed.getByRole("button", { name: "Refuse" }).click();
-  await sealed.getByLabel("Reason for refusing").fill("Seal number on the door does not match the papers");
+  await sealed(page()).getByRole("button", { name: "Refuse" }).click();
+  await sealed(page()).getByLabel("Reason for refusing").fill("Seal number on the door does not match the papers");
   await act(/Refuse with fingerprint/, sealed);
-  await expect(sealed.getByText(/Disputed by the freight forwarder/)).toBeVisible();
+  await expect(sealed(page()).getByText(/Disputed by the freight forwarder/)).toBeVisible();
 
   // The dispute closes the record, so the next handover can go ahead.
-  await act("Confirm", page.locator("li", { hasText: "Loaded on vessel" }));
+  await act("Confirm", (p) => p.locator("li", { hasText: "Loaded on vessel" }));
 
-  await page.goto("/insurer");
-  await expect(page.getByText(/Disputed by Lanka Reefer Logistics/)).toBeVisible();
-  await page.goto("/insurer/report");
-  await expect(page.getByText(/was disputed by Lanka Reefer Logistics/)).toBeVisible();
+  await page().goto("/insurer");
+  await expect(page().getByText(/Disputed by Lanka Reefer Logistics/)).toBeVisible();
+  await page().goto("/insurer/report");
+  await expect(page().getByText(/was disputed by Lanka Reefer Logistics/)).toBeVisible();
 });

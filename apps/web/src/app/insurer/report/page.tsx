@@ -1,4 +1,5 @@
 import { claimFile } from "@/lib/claims";
+import { requireAccountPage } from "@/lib/auth";
 import { proofStatus } from "@/lib/midnight";
 import { claimNarrative } from "@/lib/narrative";
 import { agreedProduct } from "@/lib/terms";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 const fmt = (ts: string | null) => (ts ? ts.slice(0, 16).replace("T", " ") : "–");
 
 export default async function Report({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAccountPage("/insurer/report");
   const container = (await searchParams).c ?? "MSKU1234567";
   const f = claimFile(container);
   const proofs = proofStatus(container, f.limitC);

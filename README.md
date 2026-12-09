@@ -89,7 +89,9 @@ pnpm dev          # app on http://localhost:3000
 pnpm sim          # in a second terminal: three simulated nodes
 ```
 
-Use the **Demo control** panel to open the door, fail the compressor, tamper with or kill a node, or lose signal at sea.
+**First sign-in.** Each company has its own account. On first start the app prints an operator setup code in the terminal (or set `BELUGA_OPERATOR_CODE` in `.env`). Open `/signin`, enter it and set up your fingerprint: you are now the operator. On the **Operator** page, create a one-time invite code for the seller, forwarder, buyer and insurer and send each to that company. They open `/signin?code=…` on their own phone and set up their own fingerprint. From then on each company sees only its own buttons, and the server takes the role from the sign-in, so one person's fingerprint can't act for another company. For a stage demo with one presenter, enrol all three companies on one phone (three invite codes); the phone then asks which account to use.
+
+As the operator, use the **Demo control** panel to open the door, fail the compressor, tamper with or kill a node, or lose signal at sea. Scripts that drive the demo (`pnpm field-tests`, `pnpm prove --post`) need `BELUGA_OPERATOR_TOKEN` set to the same value as the app's `.env`.
 
 Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with `MQTT_URL=mqtt://localhost:1883`.
 
@@ -107,7 +109,7 @@ Everything except the Midnight compiler runs natively in PowerShell.
 2. `npm install -g pnpm`
 3. `pnpm install`, then `pnpm dev` and `pnpm sim` in two terminals.
 4. Aiken (Cardano contract): `npm install -g @aiken-lang/aiken`, then `cd contracts/aiken` and `aiken check`.
-5. **Phone on stage (HTTPS for fingerprints):** install the tunnel once with `winget install --id Cloudflare.cloudflared`, or download `cloudflared.exe` and put it in the repo root (it is git-ignored; `pnpm tunnel` finds it there). For the demo run `pnpm build`, then `pnpm start` in one terminal, `pnpm sim` in a second and `pnpm tunnel` in a third. Open the `https://….trycloudflare.com` address it prints on the phone. The address changes each time, and passkeys are tied to it, so the first action on a new address asks to set up the fingerprint again.
+5. **Phone on stage (HTTPS for fingerprints):** install the tunnel once with `winget install --id Cloudflare.cloudflared`, or download `cloudflared.exe` and put it in the repo root (it is git-ignored; `pnpm tunnel` finds it there). For the demo run `pnpm build`, then `pnpm start` in one terminal, `pnpm sim` in a second and `pnpm tunnel` in a third. Open the `https://….trycloudflare.com` address it prints on the phone. The address changes each time, and passkeys are tied to the address, so on a new address each company signs up again with a fresh invite code. A fixed address avoids this: a named Cloudflare tunnel on your own domain.
 6. Midnight's Compact compiler does not run on Windows. Install WSL 2 with Ubuntu (`wsl --install`) and follow Midnight's Windows guide. Docker Desktop with the WSL 2 backend runs the Midnight proof server.
 
 ## Layout

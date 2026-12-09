@@ -1,7 +1,9 @@
 import { db, tx } from "@/lib/db";
+import { authError, requireOperator } from "@/lib/auth";
 
 // Demo only: wipe one container's voyage so the story can be shown again.
 export async function POST(req: Request) {
+  try { requireOperator(req); } catch (e) { return authError(e)!; }
   const { container = "MSKU1234567", preset } = await req.json().catch(() => ({}));
   // "failure": the second demo take. The voyage starts normally (clean handovers in Colombo), then the compressor dies at sea on day 4.
   const failure = preset === "failure";

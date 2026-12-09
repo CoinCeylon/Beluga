@@ -23,8 +23,7 @@ type Ship = {
   midnight: ProofStatus | null;
 };
 
-export function Shipment({ container }: { container: string }) {
-  const [role, setRole] = useState<Role>("seller");
+export function Shipment({ container, role, org }: { container: string; role: Role | "operator"; org: string }) {
   const [s, setS] = useState<Ship | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -38,23 +37,20 @@ export function Shipment({ container }: { container: string }) {
   }, [container]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("beluga-role") as Role | null;
-    if (saved) setRole(saved);
     load();
     const id = setInterval(load, 3000);
     return () => clearInterval(id);
   }, [load]);
 
-  const pick = (r: Role) => { setRole(r); localStorage.setItem("beluga-role", r); };
 
   async function act(action: string, extra: object = {}) {
     setErr(null);
     setBusy(action + JSON.stringify(extra));
     try {
-      const assertion = await fingerprint(role);
+      const assertion = await fingerprint();
       const res = await fetch(`/api/shipments/${container}`, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, role, assertion, ...extra }),
+        body: JSON.stringify({ action, assertion, ...extra }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error);
@@ -79,12 +75,8 @@ export function Shipment({ container }: { container: string }) {
           <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Shipment</p>
           <h1 className="text-2xl font-semibold">Container <span className="num text-ice">{container}</span></h1>
         </div>
-        <div className="panel p-2 grid grid-cols-4 gap-1">
-          {(Object.keys(PARTIES) as Role[]).map((r) => (
-            <button key={r} onClick={() => pick(r)} className={`rounded-lg px-2 py-2 text-xs sm:text-sm ${role === r ? "bg-ice/15 text-ice" : "text-slate-400"}`}>{PARTIES[r].name}</button>
-          ))}
-        </div>
-        <p className="text-xs text-slate-400">Acting as <b className="text-slate-200">{PARTIES[role].org}</b>{PARTIES[role].where ? `, ${PARTIES[role].where}` : ""}. Every action asks for your fingerprint.</p>
+        <p className="text-xs text-slate-400">Signed in as <b className="text-slate-200">{org}</b>{role !== "operator" && PARTIES[role].where ? `, ${PARTIES[role].where}` : ""}.
+          {role === "insurer" || role === "operator" ? " You can follow every step; only the three trading companies sign them." : " You only see buttons for your own steps, and each one asks for your fingerprint."}</p>
         {!s?.chainEnabled && <p className="text-xs text-warn">Cardano is off: add the demo wallet lines to .env to send real Preprod transactions.</p>}
         {err && <p className="text-sm text-bad">{err}</p>}
       </header>

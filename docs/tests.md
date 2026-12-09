@@ -7,7 +7,8 @@ The tests from the IoT guide, adapted to the build we actually ship: simulated n
 ```bash
 pnpm dev                 # terminal 1: the app on :3000
 pnpm sim                 # terminal 2: three nodes (simulated, or HW_NODES=... for real probes)
-pnpm field-tests         # terminal 3: runs T2–T9 and prints PASS/FAIL
+# terminal 3, with BELUGA_OPERATOR_TOKEN set to the app's value (the tests change the demo, which only the operator may do)
+pnpm field-tests         # runs T2–T9 and prints PASS/FAIL
 pnpm field-tests T5 T9   # just some
 pnpm field-tests --hardware   # with real probes: asks you to warm or unplug a probe at the right moment
 ```
