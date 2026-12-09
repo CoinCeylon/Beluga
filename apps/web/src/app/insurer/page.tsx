@@ -60,12 +60,20 @@ export default async function Insurer({ searchParams }: { searchParams: Promise<
           <h2 className="font-medium">Chain of custody</h2>
           <ul className="text-sm space-y-2">
             {f.custody.map((c) => (
-              <li key={c.label} className="flex flex-wrap gap-x-3 gap-y-1">
+              <li key={c.label} className="grid grid-cols-[1.5rem_1fr] sm:grid-cols-[1.5rem_1fr_auto_9rem] gap-x-3 gap-y-0.5 items-baseline">
                 <span>{c.confirmed ? "✅" : "⏳"}</span>
-                <span className="font-medium">{c.label}</span>
-                <span className="text-slate-400">{c.from} → {c.to}</span>
-                <span className="num text-slate-400">{fmt(c.voyageTime)}</span>
-                <span className="text-xs">anchor <Tx tx={c.anchorTx} /></span>
+                <span>
+                  <span className="font-medium">{c.label}</span>
+                  <span className="block text-xs text-slate-400">{c.from} → {c.to}</span>
+                </span>
+                {c.confirmed ? (
+                  <>
+                    <span className="col-start-2 sm:col-start-auto num text-xs text-slate-400">{fmt(c.voyageTime)}</span>
+                    <span className="col-start-2 sm:col-start-auto text-xs">anchor <Tx tx={c.anchorTx} /></span>
+                  </>
+                ) : (
+                  <span className="col-start-2 sm:col-start-auto sm:col-span-2 text-xs text-slate-500">waiting for both parties</span>
+                )}
               </li>
             ))}
           </ul>
