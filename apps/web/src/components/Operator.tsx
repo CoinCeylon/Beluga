@@ -26,13 +26,12 @@ export function Operator({ myId }: { myId: string }) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
       <header>
-        <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Operator</p>
-        <h1 className="text-2xl font-semibold">Companies and access</h1>
+        <h1 className="text-3xl">Companies and access</h1>
         <p className="text-sm text-slate-400">Invite each company with a one-time code. They set up their own fingerprint; nobody else can act for them. Codes expire after 7 days.</p>
       </header>
 
       <section className="panel p-4 space-y-3">
-        <h2 className="font-medium">Invite a company</h2>
+        <h2>Invite a company</h2>
         <div className="flex flex-wrap gap-2">
           {ROLES.map(([r, name]) => (
             <button key={r} onClick={async () => { const j = await post({ action: "invite", role: r }); if (j.code) setFresh({ code: j.code, role: name }); }}
@@ -49,7 +48,7 @@ export function Operator({ myId }: { myId: string }) {
       </section>
 
       <section className="panel p-4 space-y-2">
-        <h2 className="font-medium">Accounts</h2>
+        <h2>Accounts</h2>
         <ul className="text-sm divide-y divide-line">
           {data?.accounts.map((a) => (
             <li key={a.id} className="py-2 flex items-center justify-between gap-3">
@@ -64,7 +63,7 @@ export function Operator({ myId }: { myId: string }) {
       </section>
 
       <section className="panel p-4 space-y-2">
-        <h2 className="font-medium">Recent invite codes</h2>
+        <h2>Recent invite codes</h2>
         <ul className="text-xs space-y-1 num">
           {data?.invites.map((i) => (
             <li key={i.code}>{i.code} · {i.role} · {i.used_at ? `used ${day(i.used_at)}` : i.expires_at < new Date().toISOString() ? "expired" : `open until ${day(i.expires_at)}`}</li>

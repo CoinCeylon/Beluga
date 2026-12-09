@@ -108,14 +108,14 @@ export function detectAlerts({ limitC, trusted, readings }: AlertInput, rules = 
     const tilted = mine.filter((r) => (r.tilt ?? 0) > rules.tiltDeg && now - Date.parse(r.ts) <= rules.tiltHours * H).at(-1);
     if (tilted) {
       out.push({ key: `tilt:${n}`, level: "warn", ts: tilted.ts, node: n,
-        title: `Node ${n} tilted ${Math.round(tilted.tilt!)}°`,
-        detail: `At ${hhmm(tilted.ts)} UTC the node was moved or knocked. Check its tamper seal; if its readings now differ, 2-of-3 outvotes it.` });
+        title: `Sensor ${n} tilted ${Math.round(tilted.tilt!)}°`,
+        detail: `At ${hhmm(tilted.ts)} UTC the sensor was moved or knocked. Check its tamper seal; if its readings now differ, the other two outvote it.` });
     }
     // 5. Silent.
     const lastSeq = mine.at(-1)?.seq ?? 0;
     if (maxSeq - lastSeq >= rules.silentReadings) {
       out.push({ key: `silent:${n}:${lastSeq}`, level: "warn", ts: mine.at(-1)!.ts, node: n,
-        title: `Node ${n} silent`, detail: `No reading for ${maxSeq - lastSeq} intervals. The other two nodes still give a trusted value.` });
+        title: `Sensor ${n} silent`, detail: `No reading for ${maxSeq - lastSeq} intervals. The other two sensors still give a trusted value.` });
     }
   }
 
@@ -123,7 +123,7 @@ export function detectAlerts({ limitC, trusted, readings }: AlertInput, rules = 
   const outl = (last.outliers ?? "").split("").filter(Boolean);
   for (const n of outl) {
     out.push({ key: `outvoted:${n}`, level: "warn", ts: last.ts, node: n as NodeId,
-      title: `Node ${n} outvoted`, detail: `It disagrees with the other two by more than 1.5 °C, so its readings don't count. Tampering, a moved node or a failing probe.` });
+      title: `Sensor ${n} outvoted`, detail: `It disagrees with the other two by more than 1.5 °C, so its readings don't count. Tampering, a moved sensor or a failing probe.` });
   }
 
   // 7. Drift: still agreeing, but its offset from the others is changing.

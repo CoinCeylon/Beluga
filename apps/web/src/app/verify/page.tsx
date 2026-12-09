@@ -14,7 +14,7 @@ export default async function Verify({ searchParams }: { searchParams: Promise<R
 
   return (
     <main className="mx-auto max-w-md px-4 py-8 space-y-4">
-      <p className="text-xs uppercase tracking-[0.25em] text-ice/80">🐋 Beluga · reading check</p>
+      <p className="text-sm text-ice">🐋 Beluga reading check</p>
       <div className={`panel p-5 ${ok ? "border-ok/50" : "border-bad/50"}`}>
         <p className={`text-2xl font-semibold ${ok ? "text-ok" : "text-bad"}`}>{ok ? "✓ Genuine reading" : r ? "✗ Does not match" : "✗ Reading not found"}</p>
         <p className="text-sm text-slate-400 mt-1">Container <span className="num text-slate-200">{c}</span> · node {n} · reading #{s}</p>

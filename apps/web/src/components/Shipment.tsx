@@ -72,43 +72,42 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
     <main className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
       <header className="space-y-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Shipment</p>
-          <h1 className="text-2xl font-semibold">Container <span className="num text-ice">{container}</span></h1>
+          <h1 className="text-3xl">Shipment <span className="text-ice">{container}</span></h1>
         </div>
         <p className="text-xs text-slate-400">Signed in as <b className="text-slate-200">{org}</b>{role !== "operator" && PARTIES[role].where ? `, ${PARTIES[role].where}` : ""}.
           {role === "insurer" || role === "operator" ? " You can follow every step; only the three trading companies sign them." : " You only see buttons for your own steps, and each one asks for your fingerprint."}</p>
-        {!s?.chainEnabled && <p className="text-xs text-warn">Cardano is off: add the demo wallet lines to .env to send real Preprod transactions.</p>}
+        {!s?.chainEnabled && <p className="text-xs text-warn">Test mode: payments and records are not sent to the blockchain. <span className="proof">Add the demo wallet lines to .env to use Cardano Preprod.</span></p>}
         {err && <p className="text-sm text-bad">{err}</p>}
       </header>
 
-      <Card n={1} title="Agreement" done={!!allSigned}>
+      <Card n={1} title="Agree the terms" done={!!allSigned}>
         {!a ? (
           role === "seller" ? (
             <TermsForm busy={!!busy?.startsWith("create")} onSubmit={(terms) => act("create", { terms })} />
           ) : <p className="text-sm text-slate-400">Waiting for the seller to propose terms.</p>
         ) : (
           <div className="space-y-3 text-sm">
-            <p>{a.terms.product} · {a.terms.route}</p>
-            <p className="text-slate-400">Keep at or below {a.terms.limitC} °C. Payout by degree-minutes over the limit:</p>
+            <p>{a.terms.product}, {a.terms.route}.</p>
+            <p className="text-slate-400">Keep at or below {a.terms.limitC} °C. What the seller gets depends on how long and how far the cargo was too warm:</p>
             <div className="grid grid-cols-4 gap-2 text-center">
-              {a.terms.bands.map((b) => (<div key={b.maxDegreeMinutes} className="rounded-lg border border-line p-2"><div className="num text-ice">{b.sellerPct}%</div><div className="text-[11px] text-slate-500">≤ {b.maxDegreeMinutes}</div></div>))}
-              <div className="rounded-lg border border-line p-2"><div className="num text-bad">0%</div><div className="text-[11px] text-slate-500">more</div></div>
+              {a.terms.bands.map((b, i) => (<div key={b.maxDegreeMinutes} className="rounded-lg border border-line p-2"><div className="num text-ice text-lg">{b.sellerPct}%</div><div className="text-xs text-slate-400">{i === 0 ? "never too warm" : `up to ${feelShort(b.maxDegreeMinutes)}`}</div><div className="proof text-[11px] text-slate-500">≤ {b.maxDegreeMinutes} degree-min</div></div>))}
+              <div className="rounded-lg border border-line p-2"><div className="num text-bad text-lg">0%</div><div className="text-xs text-slate-400">worse</div></div>
             </div>
             <ul className="text-xs space-y-1">
-              {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅" : "⏳"} {PARTIES[r].org}</li>))}
+              {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅ Signed:" : "⏳ Waiting for"} {PARTIES[r].org}</li>))}
             </ul>
-            <p className="text-[11px] text-slate-500 num">Node keys in terms: {a.terms.nodeKeys.map((k, i) => `${"ABC"[i]} ${k.slice(0, 8)}`).join(" · ")}</p>
+            <p className="proof text-[11px] text-slate-500 hash">Sensor keys written into the terms: {a.terms.nodeKeys.map((k, i) => `${"ABC"[i]} ${k.slice(0, 8)}`).join(" · ")}</p>
             {canSign && <Btn busy={busy?.startsWith("sign")} onClick={() => act("sign")}>Sign terms</Btn>}
           </div>
         )}
       </Card>
 
-      <Card n={2} title="Escrow" done={!!a?.lock_tx}>
+      <Card n={2} title="Payment held until delivery" done={!!a?.lock_tx}>
         {a?.lock_tx ? (
-          <p className="text-sm">{(a.amount_lovelace / 1e6).toFixed(0)} tADA locked in the Cardano escrow. <TxLink tx={a.lock_tx} /></p>
+          <p className="text-sm">{(a.amount_lovelace / 1e6).toFixed(0)} test ADA is locked. Nobody can take it out, not even Beluga: it is paid out automatically by the agreed terms, or returned to the buyer if the voyage never closes. <TxLink tx={a.lock_tx} /></p>
         ) : allSigned && role === "buyer" ? (
-          <Btn busy={busy?.startsWith("lock")} onClick={() => act("lock")}>Lock {(a!.amount_lovelace / 1e6).toFixed(0)} tADA</Btn>
-        ) : <p className="text-sm text-slate-400">{allSigned ? "Waiting for the buyer to lock the payment." : "Opens once all three parties sign."}</p>}
+          <Btn busy={busy?.startsWith("lock")} onClick={() => act("lock")}>Lock {(a!.amount_lovelace / 1e6).toFixed(0)} test ADA until delivery</Btn>
+        ) : <p className="text-sm text-slate-400">{allSigned ? "Waiting for the buyer to lock the payment." : "Opens once all three companies have signed."}</p>}
       </Card>
 
       <Card n={3} title="Handovers" done={!!delivered?.anchor_tx && !delivered?.disputed_at}>
@@ -143,13 +142,13 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
                   </form>
                 )}
                 {h.disputed_at && (
-                  <p className="text-xs text-warn">Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;{h.dispute_reason}&rdquo;. The node evidence stays on record and settlement can still run.</p>
+                  <p className="text-xs text-warn">Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;{h.dispute_reason}&rdquo;. The sensor record stays as it is, and the payment can still be settled.</p>
                 )}
                 {h.id === "delivered" && sealNo && !h.to_at && (role === "buyer" || role === "forwarder") && (
                   <p className="text-xs text-slate-300">Check the door seal before confirming: it should read <span className="num text-ice">{sealNo}</span>, as recorded at packing.</p>
                 )}
                 {h.report && (
-                  <p className="text-xs text-slate-400">{h.report.seal_no ? <>Seal <span className="num text-slate-200">{String(h.report.seal_no)}</span> · </> : null}At handover: {String(h.report.trusted_temp_c ?? "–")} °C, band {String(h.report.quality_band)}, {String(h.report.readings)} signed readings. <span className="num">hash {h.report_hash?.slice(0, 12)}…</span> {h.anchor_tx ? <TxLink tx={h.anchor_tx} /> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">anchoring on Cardano…</span> : null}</p>
+                  <p className="text-xs text-slate-400">{h.report.seal_no ? <>Seal <span className="num text-slate-200">{String(h.report.seal_no)}</span>. </> : null}At handover the cargo was {String(h.report.trusted_temp_c ?? "–")} °C, condition {String(h.report.quality_band)}. {h.anchor_tx ? <>Recorded for good. <TxLink tx={h.anchor_tx} /></> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">Recording…</span> : null} <span className="proof hash">{String(h.report.readings)} signed readings, report hash {h.report_hash?.slice(0, 12)}…</span></p>
                 )}
               </li>
             );
@@ -157,21 +156,22 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
         </ol>
       </Card>
 
-      <Card n={4} title="Settlement" done={!!a?.settle_tx}>
+      <Card n={4} title="Payment released" done={!!a?.settle_tx}>
         <MidnightProofs p={s?.midnight} />
         {a?.settle_tx && a.settle ? (
           <div className="space-y-2">
             <p className="text-3xl num text-ice">{a.settle.pct}% <span className="text-base text-slate-400">to the seller</span></p>
-            <p className="text-sm">{a.settle.seller_ada} tADA to the seller, {a.settle.buyer_ada} tADA back to the buyer. Signed by nodes {a.settle.nodes.split("").join(", ")}. <TxLink tx={a.settle_tx} /></p>
+            <p className="text-sm">{a.settle.seller_ada} test ADA went to the seller and {a.settle.buyer_ada} back to the buyer, exactly as the terms said. <TxLink tx={a.settle_tx} /> <span className="proof">Voyage summary signed by sensors {a.settle.nodes.split("").join(", ")}.</span></p>
           </div>
         ) : s?.summary ? (
           <div className="space-y-2 text-sm">
-            <p>Voyage summary: <span className="num">{s.summary.degreeMinutes}</span> degree-minutes over, max <span className="num">{(s.summary.maxTempCenti / 100).toFixed(1)} °C</span>, {s.summary.count} readings.</p>
-            <p className="text-slate-400">Node signatures: {s.summary.sigs.length ? s.summary.sigs.map((x) => x.node).join(", ") : "waiting…"} (2 of 3 needed)</p>
+            <p>{s.summary.degreeMinutes === 0 ? "The cargo was never too warm." : `The cargo was too warm for a while (${feelShort(s.summary.degreeMinutes)}).`} Warmest: <span className="num">{(s.summary.maxTempCenti / 100).toFixed(1)} °C</span>.</p>
+            <p className="text-slate-400">{s.summary.sigs.length >= 2 ? "The sensors have confirmed the voyage summary." : "Waiting for the sensors to confirm the voyage summary (2 of 3 needed)…"}</p>
+            <p className="proof text-xs text-slate-500">{s.summary.degreeMinutes} degree-minutes, {s.summary.count} readings, signed by sensors {s.summary.sigs.map((x) => x.node).join(", ") || "none yet"}.</p>
             {role === "buyer" && s.summary.sigs.length >= 2 && a?.lock_tx && <Btn busy={busy?.startsWith("settle")} onClick={() => act("settle")}>Release payment</Btn>}
           </div>
         ) : delivered?.anchor_tx && (role === "buyer" || role === "seller") ? (
-          <Btn busy={busy?.startsWith("close")} onClick={() => act("close")}>Close voyage and ask nodes to sign</Btn>
+          <Btn busy={busy?.startsWith("close")} onClick={() => act("close")}>Close voyage and ask the sensors to confirm</Btn>
         ) : <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>}
       </Card>
 
@@ -180,10 +180,16 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
   );
 }
 
+/** Degree-minutes in words: 30 is "1 °C too warm for 30 min". */
+function feelShort(dm: number) {
+  if (dm <= 0) return "never too warm";
+  return dm < 120 ? `1 °C too warm for ${dm} min` : `1 °C too warm for ${+(dm / 60).toFixed(1)} h`;
+}
+
 function Card({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
   return (
     <section className="panel p-4 space-y-3">
-      <h2 className="font-medium flex items-center gap-2">
+      <h2 className="flex items-center gap-2">
         <span className={`h-6 w-6 rounded-full grid place-items-center text-xs ${done ? "bg-ok text-background" : "border border-line text-slate-400"}`}>{done ? "✓" : n}</span>{title}
       </h2>
       {children}
@@ -200,6 +206,6 @@ function Btn({ children, onClick, busy, small }: { children: React.ReactNode; on
 }
 
 function TxLink({ tx }: { tx: string }) {
-  if (tx === "offline") return <span className="text-xs text-warn">(not on chain)</span>;
-  return <a className="text-ice underline text-xs" href={TX + tx} target="_blank" rel="noreferrer">view on Cardanoscan</a>;
+  if (tx === "offline") return <span className="text-xs text-warn">(test mode: not on the blockchain)</span>;
+  return <a className="text-ice underline text-xs" href={TX + tx} target="_blank" rel="noreferrer">See the public record</a>;
 }

@@ -18,13 +18,13 @@ export default function EvidencePanel({ container }: { container: string }) {
   }
   return (
     <section className="panel p-4 space-y-3">
-      <h2 className="font-medium">Evidence pack</h2>
+      <h2>Check the record</h2>
       <p className="text-sm text-slate-400">
-        Every reading, countersignature, summary signature and handover report in one file. Anyone can re-check it without trusting this server:{" "}
-        <code className="text-xs text-slate-300">pnpm verify-evidence beluga-evidence-{container}.json --online</code>
+        The whole shipment record in one file: every reading, every confirmation and every handover. Anyone can check it, now or years later, without having to trust this website.
+        <span className="proof"> Offline check: <code className="text-xs text-slate-300">pnpm verify-evidence beluga-evidence-{container}.json --online</code></span>
       </p>
       <div className="flex flex-wrap gap-2">
-        <a href={`/api/evidence/${container}`} className="rounded-lg border border-line px-4 py-2 text-sm text-ice">Download evidence pack</a>
+        <a href={`/api/evidence/${container}`} className="rounded-lg border border-line px-4 py-2 text-sm text-ice">Download the record</a>
         <button onClick={run} disabled={busy} className="rounded-lg bg-ice text-background px-4 py-2 text-sm font-medium disabled:opacity-50">
           {busy ? "Checking…" : "Check it now"}
         </button>

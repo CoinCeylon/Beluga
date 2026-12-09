@@ -29,8 +29,7 @@ export function SignIn({ next, code: initialCode, firstRun }: { next: string | n
   return (
     <main className="mx-auto w-full max-w-md px-4 py-12 space-y-6">
       <header className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Beluga</p>
-        <h1 className="text-2xl font-semibold">Sign in</h1>
+        <h1 className="text-3xl">🐋 Sign in to Beluga</h1>
         <p className="text-sm text-slate-400">Each company has its own account. You only see and sign your own steps.</p>
       </header>
 
@@ -38,13 +37,13 @@ export function SignIn({ next, code: initialCode, firstRun }: { next: string | n
         <p className="panel border-warn/50 p-4 text-sm">First start: nobody runs this site yet. The operator setup code is printed in the terminal running the app (or set it with <span className="num">BELUGA_OPERATOR_CODE</span>). Enter it below as an invite code.</p>
       )}
       <section className="panel p-5 space-y-3">
-        <h2 className="font-medium">I already have an account</h2>
+        <h2>I already have an account</h2>
         <p className="text-sm text-slate-400">Use the fingerprint, face or PIN you set up on this phone or computer.</p>
         <button disabled={busy} onClick={run(signIn)} className="w-full rounded-lg bg-ice/15 px-4 py-2.5 text-ice disabled:opacity-50">Sign in with fingerprint</button>
       </section>
 
       <section className="panel p-5 space-y-3">
-        <h2 className="font-medium">I have an invite code</h2>
+        <h2>I have an invite code</h2>
         <p className="text-sm text-slate-400">The operator sends each company a one-time code. Use it once on each device you want to sign in with.</p>
         <div className="flex gap-2">
           <input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setInvite(null); }} placeholder="ABCD-EFGH" aria-label="Invite code"

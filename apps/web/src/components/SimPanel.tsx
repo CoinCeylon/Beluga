@@ -10,7 +10,7 @@ const SCENARIOS: { id: SimControl["scenario"]; label: string; hint: string }[] =
 const FAULTS: { id: SimControl["fault"]; label: string }[] = [
   { id: "none", label: "All honest" },
   { id: "tamper", label: "Tamper with C" },
-  { id: "dead", label: "Kill node C" },
+  { id: "dead", label: "Switch off sensor C" },
 ];
 
 export function SimPanel({ container, control, onChange }: { container: string; control: SimControl | null; onChange: (c: SimControl) => void }) {
@@ -30,8 +30,8 @@ export function SimPanel({ container, control, onChange }: { container: string; 
   return (
     <div className="panel p-4 space-y-4">
       <div>
-        <h2 className="font-medium">Demo control</h2>
-        <p className="text-xs text-slate-500">Drives the simulated nodes. Real nodes ignore this.</p>
+        <h2>Demo control</h2>
+        <p className="text-xs text-slate-500">Only you (the operator) see this. It drives the simulated sensors; real sensors ignore it.</p>
       </div>
       <div className="grid gap-2">
         {SCENARIOS.map((s) => (

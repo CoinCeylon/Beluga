@@ -7,13 +7,13 @@ export function SatellitePanel({ sat, limitC }: { sat: NonNullable<Snapshot["sat
   return (
     <section className={`panel p-4 ${warm ? "border-bad/60" : "border-ice/40"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-medium">🛰️ Satellite summary from sea</h2>
+        <h2>🛰️ Satellite summary from sea</h2>
         <span className="text-xs text-slate-500">Iridium Certus 100 link, simulated · full logs sync at the next port</span>
       </div>
       <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
         <Cell k="Up to" v={`${l.t.slice(5, 16).replace("T", " ")} UTC`} />
         <Cell k="Trusted min / max" v={`${l.lo.toFixed(1)} / ${l.hi.toFixed(1)} °C`} tone={warm ? "text-bad" : "text-ice"} />
-        <Cell k="Signed by nodes" v={l.nodes.split("").join(", ")} />
+        <Cell k="Confirmed by sensors" v={l.nodes.split("").join(", ")} />
         <Cell k="Size" v={`${l.bytes} bytes`} />
       </div>
       <p className="mt-2 text-xs text-slate-400">

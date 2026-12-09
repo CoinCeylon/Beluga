@@ -47,26 +47,25 @@ export function Dashboard({ container, operator = false }: { container: string; 
     <main className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8 space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-ice/80">Beluga · reefer proof</p>
-          <h1 className="text-2xl md:text-3xl font-semibold">Container <span className="num text-ice">{container}</span></h1>
-          <p className="text-sm text-slate-400">{snap?.agreed ? `${snap.agreed.product} · ${snap.agreed.route}` : "Frozen yellowfin tuna · Colombo → Rotterdam"} · limit {snap?.limitC ?? -18} °C</p>
+          <h1 className="text-3xl md:text-4xl">Container <span className="text-ice">{container}</span></h1>
+          <p className="text-slate-300">{snap?.agreed ? snap.agreed.product : "Frozen yellowfin tuna"}, {snap?.agreed?.route ?? "Colombo to Rotterdam"}. Must stay at or below {snap?.limitC ?? -18} °C.</p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <span className={`h-2 w-2 rounded-full ${control?.offline ? "bg-warn" : "bg-ok animate-pulse"}`} />
-          {control?.offline ? "At sea, no link: nodes buffering" : "Live"}
+        <div className="flex items-center gap-2 text-sm text-slate-300">
+          <span className={`h-2.5 w-2.5 rounded-full ${control?.offline ? "bg-warn" : "bg-ok motion-safe:animate-pulse"}`} />
+          {control?.offline ? "At sea with no signal: the sensors keep every reading and send them at the next port" : "Live"}
         </div>
       </header>
 
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Trusted temperature" value={latest?.value != null ? `${latest.value.toFixed(1)} °C` : "–"}
-          sub={latest ? (latest.status === "trusted" ? `${latest.agreeing.length} of 3 nodes agree` : latest.status) : ""}
-          tone={latest?.value != null && latest.value > (snap?.limitC ?? -18) ? "text-bad" : "text-ice"} />
-        <Stat label="Quality risk" value={snap?.risk.band ?? "–"} sub={`${snap?.risk.degreeMinutes ?? 0} degree-minutes over`} tone={BAND_STYLE[snap?.risk.band ?? "Good"]} />
-        <Stat label="Shelf life left (AI forecast)" value={`${snap?.shelf.daysLeftAtMinus18 ?? 365} d`}
-          sub={snap?.shelf.extraLossDays ? `${snap.shelf.extraLossDays} days lost to temperature abuse · payout ${snap.risk.payoutPct}%` : `at −18 °C · seller payout ${snap?.risk.payoutPct ?? 100}%`}
-          tone={snap?.shelf.extraLossDays ? "text-warn" : "text-foreground"} />
-        <Stat label="Verified readings" value={`${snap?.totals.sigOk ?? 0}/${snap?.totals.readings ?? 0}`}
-          sub={`${snap?.totals.attestOk ?? 0} peer countersignatures`} tone="text-ok" />
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <TempHero value={latest?.value ?? null} limit={snap?.limitC ?? -18} agreeing={latest?.agreeing.length ?? 0} status={latest?.status ?? null} />
+        <Stat label="Cargo condition" value={snap?.risk.band ?? "–"} tone={BAND_STYLE[snap?.risk.band ?? "Good"]}
+          sub={snap?.risk.degreeMinutes ? `Too warm for ${Math.round(snap.risk.minutesAbove / 60)} h so far` : "Never too warm so far"}
+          proof={`${snap?.risk.degreeMinutes ?? 0} degree-minutes over the limit`} />
+        <Stat label="Shelf life left (estimate)" value={`${snap?.shelf.daysLeftAtMinus18 ?? 365} days`} tone={snap?.shelf.extraLossDays ? "text-warn" : "text-foreground"}
+          sub={snap?.shelf.extraLossDays ? `${snap.shelf.extraLossDays} days lost to warming. Seller would get ${snap.risk.payoutPct}%` : `Seller would get ${snap?.risk.payoutPct ?? 100}% of the payment`} />
+        <Stat label="Readings checked" value={`${snap?.totals.sigOk ?? 0} of ${snap?.totals.readings ?? 0}`} tone="text-ok"
+          sub={snap && snap.totals.sigOk === snap.totals.readings ? "None altered or missing" : "Some failed the check: see the log"}
+          proof={`${snap?.totals.attestOk ?? 0} peer countersignatures`} />
       </section>
 
       {snap ? <Alerts alerts={snap.alerts} /> : null}
@@ -75,22 +74,24 @@ export function Dashboard({ container, operator = false }: { container: string; 
       <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className="panel p-4 lg:col-span-2">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-medium">Air temperature</h2>
+            <h2>Temperature over time</h2>
             <div className="hidden sm:flex gap-3 text-xs text-slate-400">
               {Object.entries(NODE_COLORS).map(([n, c]) => (
-                <span key={n} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: c }} />Node {n}</span>
+                <span key={n} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: c }} />Sensor {n}</span>
               ))}
-              <span className="flex items-center gap-1"><span className="h-0.5 w-3 bg-foreground" />Trusted (2-of-3)</span>
+              <span className="flex items-center gap-1"><span className="h-0.5 w-3 bg-foreground" />Agreed value</span>
             </div>
           </div>
           {snap ? <TempChart snap={snap} /> : <div className="h-[260px]" />}
           <p className="text-xs text-slate-500 mt-1">
-            {lastReading ? `Last reading ${lastReading.ts.slice(0, 16).replace("T", " ")} UTC at ${lastReading.lat?.toFixed(2)}, ${lastReading.lon?.toFixed(2)}` : ""}
+            {lastReading ? `Last reading ${lastReading.ts.slice(0, 16).replace("T", " ")} UTC` : ""}
+            {lastReading ? <span className="proof"> at {lastReading.lat?.toFixed(2)}, {lastReading.lon?.toFixed(2)}</span> : null}
           </p>
         </div>
 
         <div className="panel p-4">
-          <h2 className="font-medium mb-3">Nodes in the container</h2>
+          <h2 className="mb-1">Sensors in the container</h2>
+          <p className="text-xs text-slate-400 mb-3">Three sensors check each other. If one is wrong or tampered with, the other two outvote it.</p>
           <ul className="space-y-2">
             {["A", "B", "C"].map((n) => {
               const p = snap?.perNode.find((x) => x.node === n);
@@ -102,12 +103,12 @@ export function Dashboard({ container, operator = false }: { container: string; 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <span className="num text-lg">{p ? `${p.t_air.toFixed(1)} °C` : "–"}</span>
-                      {stale ? <Badge tone="bad">silent</Badge> : outlier ? <Badge tone="bad">outvoted</Badge> : p ? <Badge tone="ok">agrees</Badge> : null}
+                      {stale ? <Badge tone="bad">Silent</Badge> : outlier ? <Badge tone="bad">Outvoted</Badge> : p ? <Badge tone="ok">Agrees</Badge> : null}
                     </div>
-                    <p className="text-xs text-slate-400 truncate">
-                      {p ? `sig ${p.sig_ok ? "✓" : "✗"} · chain ${p.chain_ok ? "✓" : "✗"} · ${p.attested}/2 countersigned · case ${p.case_c.toFixed(0)} °C` : "no data"}
+                    <p className="text-xs text-slate-400 truncate">{NODE_POSITIONS[n as "A" | "B" | "C"]}{p ? (p.sig_ok && p.chain_ok ? ", reading checked" : ", reading FAILED the check") : ", no data yet"}</p>
+                    <p className="proof text-[11px] text-slate-500 truncate">
+                      {p ? `sig ${p.sig_ok ? "✓" : "✗"}, chain ${p.chain_ok ? "✓" : "✗"}, ${p.attested}/2 countersigned, case ${p.case_c.toFixed(0)} °C, key ` : ""}<span className="hash">{snap?.nodes.find((x) => x.node === n)?.pubkey.slice(0, 16)}…</span>
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate">{NODE_POSITIONS[n as "A" | "B" | "C"]} · <span className="num">{snap?.nodes.find((x) => x.node === n)?.pubkey.slice(0, 16)}…</span></p>
                   </div>
                 </li>
               );
@@ -119,13 +120,13 @@ export function Dashboard({ container, operator = false }: { container: string; 
       <section className="grid lg:grid-cols-2 gap-5 [&>*]:min-w-0">
         <div className="panel p-4">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-medium">Inside the reefer</h2>
+            <h2>Inside the container</h2>
             <span className="text-xs text-slate-500">drag to rotate</span>
           </div>
           {snap ? <Container3D snap={snap} /> : <div className="h-[300px]" />}
         </div>
         <div className="panel p-4 space-y-4">
-          <h2 className="font-medium">Voyage</h2>
+          <h2>Where the ship is</h2>
           {snap ? <RouteMap snap={snap} /> : null}
           {snap ? <LiveQR snap={snap} /> : null}
         </div>
@@ -133,7 +134,7 @@ export function Dashboard({ container, operator = false }: { container: string; 
 
       <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className={`panel p-4 ${operator ? "lg:col-span-2" : "lg:col-span-3"}`}>
-          <h2 className="font-medium mb-3">Evidence log</h2>
+          <h2 className="mb-3">What happened, in order</h2>
           <ul className="divide-y divide-line max-h-80 overflow-auto">
             {snap?.events.length ? snap.events.map((e) => (
               <li key={e.id} className="py-2 flex gap-3 text-sm">
@@ -150,16 +151,46 @@ export function Dashboard({ container, operator = false }: { container: string; 
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: string }) {
+function Stat({ label, value, sub, tone, proof }: { label: string; value: string; sub: string; tone: string; proof?: string }) {
   return (
     <div className="panel p-4">
-      <p className="text-xs text-slate-400">{label}</p>
-      <p className={`num text-2xl md:text-3xl mt-1 ${tone}`}>{value}</p>
-      <p className="text-xs text-slate-500 mt-1">{sub}</p>
+      <p className="text-sm text-slate-400">{label}</p>
+      <p className={`font-display font-semibold num text-2xl md:text-3xl mt-1 ${tone}`}>{value}</p>
+      <p className="text-xs text-slate-400 mt-1">{sub}</p>
+      {proof && <p className="proof text-[11px] text-slate-500 mt-0.5">{proof}</p>}
+    </div>
+  );
+}
+
+/** The one number that matters: how far the cargo is from the limit, in a sentence anyone can read. */
+function TempHero({ value, limit, agreeing, status }: { value: number | null; limit: number; agreeing: number; status: string | null }) {
+  const margin = value == null ? null : limit - value;
+  const warm = margin != null && margin < 0;
+  const close = margin != null && margin >= 0 && margin < 1.5;
+  // A gauge from 8 °C colder than the limit to 8 °C warmer; the limit sits in the middle.
+  const pos = value == null ? 50 : Math.max(0, Math.min(100, 50 + ((value - limit) / 8) * 50));
+  return (
+    <div className={`panel col-span-2 p-4 md:p-5 ${warm ? "border-bad/70" : close ? "border-warn/70" : ""}`}>
+      <p className="text-sm text-slate-400">Temperature in the container now</p>
+      <p className={`font-display font-semibold num leading-none mt-1 text-6xl md:text-7xl ${warm ? "text-bad" : close ? "text-warn" : "text-ice"}`}>
+        {value != null ? value.toFixed(1) : "–"}<span className="text-3xl md:text-4xl align-top ml-1">°C</span>
+      </p>
+      <p className="mt-2 text-sm text-slate-200">
+        {margin == null ? "Waiting for the first readings."
+          : warm ? `Too warm: ${(-margin).toFixed(1)} °C above the ${limit} °C limit.`
+          : close ? `Close to the limit: only ${margin.toFixed(1)} °C to spare.`
+          : `Safe: ${margin.toFixed(1)} °C colder than the ${limit} °C limit.`}
+        {status === "trusted" ? ` ${agreeing === 3 ? "All 3 sensors agree" : `${agreeing} of 3 sensors agree`}.` : status ? " The sensors don't agree yet." : ""}
+      </p>
+      <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-ice/70 via-warn/70 to-bad/80" aria-hidden>
+        <span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded bg-foreground/40" style={{ left: "50%" }} />
+        <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground" style={{ left: `${pos}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-slate-500"><span>colder</span><span>limit</span><span>warmer</span></div>
     </div>
   );
 }
 
 function Badge({ tone, children }: { tone: "ok" | "bad"; children: React.ReactNode }) {
-  return <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full ${tone === "ok" ? "bg-ok/15 text-ok" : "bg-bad/15 text-bad"}`}>{children}</span>;
+  return <span className={`text-xs px-2 py-0.5 rounded-full ${tone === "ok" ? "bg-ok/15 text-ok" : "bg-bad/15 text-bad"}`}>{children}</span>;
 }

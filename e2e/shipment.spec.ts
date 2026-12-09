@@ -53,7 +53,7 @@ test("live dashboard shows three verified nodes", async ({ browser }) => {
   const op = await enrol(browser, OPERATOR_CODE);
   await control(op, { speed: 240 });
   await op.goto("/");
-  await expect(op.getByText("Nodes in the container")).toBeVisible();
+  await expect(op.getByText("Sensors in the container")).toBeVisible();
   await expect(op.getByText("Demo control")).toBeVisible();
   await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
   await expect.poll(async () => { const s = await snapshot(op); return s.totals.readings > 0 && s.totals.sigOk === s.totals.readings; }).toBe(true);
@@ -101,7 +101,7 @@ test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ 
   await role("Buyer");
   await expect(page().getByRole("button", { name: /Propose terms/ })).toHaveCount(0);
   await act("Sign terms");
-  await act(/Lock \d+ tADA/);
+  await act(/Lock \d+ test ADA/);
   await expect(page().getByText(/locked/i).first()).toBeVisible();
 
   await role("Seller");
@@ -150,12 +150,12 @@ test("a refused handover is marked disputed and custody moves on", async ({ brow
 
   // Agreement wizard: the seller sets their own amount and bands.
   await role("Seller");
-  await page().getByLabel("Payment locked by the buyer (tADA)").fill("40");
+  await page().getByLabel("Payment locked by the buyer (test ADA)").fill("40");
   await page().getByLabel("Band 2 seller percent").fill("90");
-  await act(/Propose terms \(40 tADA\)/);
+  await act(/Propose terms \(40 test ADA\)/);
   await expect(page().getByText("90%", { exact: true })).toBeVisible();
   await role("Freight forwarder"); await act("Sign terms");
-  await role("Buyer"); await act("Sign terms"); await act(/Lock 40 tADA/);
+  await role("Buyer"); await act("Sign terms"); await act(/Lock 40 test ADA/);
   await role("Seller");
   await page().getByLabel("Container seal number").fill("MLCN4471203");
   await act("Confirm", sealed);

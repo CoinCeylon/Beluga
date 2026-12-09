@@ -58,7 +58,7 @@ export function ingest(readings: Reading[], attestations: Attestation[] = []): I
       // was removed, but the record should show the hole.
       if (chainOk && before.length === 2) {
         const gap = Date.parse(r.ts) - Date.parse(before[0].ts as string), usual = Date.parse(before[0].ts as string) - Date.parse(before[1].ts as string);
-        if (usual > 0 && gap > 2.5 * usual) addEvent(r.container, r.ts, "gap", r.node, `Node ${r.node} sent nothing for ${Math.round(gap / 60000)} min (power cut or sensor fault). Its hash chain continues, so no reading was removed.`);
+        if (usual > 0 && gap > 2.5 * usual) addEvent(r.container, r.ts, "gap", r.node, `Sensor ${r.node} sent nothing for ${Math.round(gap / 60000)} min (power cut or fault). Its record still links up, so no reading was removed.`);
       }
       if (r.door && !(prevDoor && prevDoor.door) && r.node === "A") addEvent(r.container, r.ts, "door_open", null, "Container door opened.");
       if (!touched.has(r.container)) touched.set(r.container, new Set());
@@ -104,8 +104,8 @@ function recomputeTrusted(container: string, seq: number) {
   if (rows.length < 3) return; // wait for the full set before raising events
   const prevOut = (before?.outliers as string) ?? "";
   const nowOut = p.outliers.join("");
-  if (nowOut && nowOut !== prevOut) addEvent(container, ts, "sensor_disagreement", nowOut, `Node ${nowOut} disagrees with the other two. Its readings are excluded from the trusted value (2-of-3).`);
-  if (!nowOut && prevOut) addEvent(container, ts, "sensors_agree", null, "All three nodes agree again.");
+  if (nowOut && nowOut !== prevOut) addEvent(container, ts, "sensor_disagreement", nowOut, `Sensor ${nowOut} disagrees with the other two, so its readings are left out until it agrees again.`);
+  if (!nowOut && prevOut) addEvent(container, ts, "sensors_agree", null, "All three sensors agree again.");
   const limit = FROZEN_SEAFOOD.limitC;
   const wasAbove = before?.value != null && (before.value as number) > limit;
   const isAbove = p.value != null && p.value > limit;
