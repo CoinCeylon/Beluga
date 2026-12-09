@@ -61,12 +61,18 @@ export default async function Insurer({ searchParams }: { searchParams: Promise<
           <ul className="text-sm space-y-2">
             {f.custody.map((c) => (
               <li key={c.label} className="grid grid-cols-[1.5rem_1fr] sm:grid-cols-[1.5rem_1fr_auto_9rem] gap-x-3 gap-y-0.5 items-baseline">
-                <span>{c.confirmed ? "✅" : "⏳"}</span>
+                <span>{c.dispute ? "⚠️" : c.confirmed ? "✅" : "⏳"}</span>
                 <span>
                   <span className="font-medium">{c.label}</span>
                   <span className="block text-xs text-slate-400">{c.from} → {c.to}</span>
                 </span>
-                {c.confirmed ? (
+                {c.dispute ? (
+                  <>
+                    <span className="col-start-2 sm:col-start-auto num text-xs text-slate-400">{fmt(c.voyageTime)}</span>
+                    <span className="col-start-2 sm:col-start-auto text-xs">anchor <Tx tx={c.anchorTx} /></span>
+                    <span className="col-start-2 sm:col-span-3 text-xs text-warn">⚠️ Disputed by {c.dispute.by}: &ldquo;{c.dispute.reason}&rdquo;</span>
+                  </>
+                ) : c.confirmed ? (
                   <>
                     <span className="col-start-2 sm:col-start-auto num text-xs text-slate-400">{fmt(c.voyageTime)}</span>
                     <span className="col-start-2 sm:col-start-auto text-xs">anchor <Tx tx={c.anchorTx} /></span>

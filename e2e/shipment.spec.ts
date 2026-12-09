@@ -69,3 +69,35 @@ test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ 
   await page.goto("/insurer");
   await expect(page.getByText("No excursion")).toBeVisible();
 });
+
+test("a refused handover is marked disputed and custody moves on", async ({ page }) => {
+  await passkeys(page);
+  await page.request.post("/api/sim/reset", { data: { container: C } });
+  await control(page, { speed: 60 });
+  await expect.poll(async () => (await snapshot(page)).perNode.length, { timeout: 30_000 }).toBe(3);
+  await page.goto("/shipment");
+  const role = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const act = async (name: string | RegExp, scope = page.locator("main")) => {
+    await scope.getByRole("button", { name }).first().click();
+    await expect(page.locator("main button:disabled")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator("header p.text-bad")).toHaveCount(0);
+  };
+  const sealed = page.locator("li", { hasText: "Packed and sealed" });
+
+  await role("Seller"); await act(/Propose terms/);
+  await role("Freight forwarder"); await act("Sign terms");
+  await role("Buyer"); await act("Sign terms"); await act(/Lock \d+ tADA/);
+  await role("Seller"); await act("Confirm", sealed);
+
+  await role("Freight forwarder");
+  await sealed.getByRole("button", { name: "Refuse" }).click();
+  await sealed.getByLabel("Reason for refusing").fill("Seal number on the door does not match the papers");
+  await act(/Refuse with fingerprint/, sealed);
+  await expect(sealed.getByText(/Disputed by the freight forwarder/)).toBeVisible();
+
+  // The dispute closes the record, so the next handover can go ahead.
+  await act("Confirm", page.locator("li", { hasText: "Loaded on vessel" }));
+
+  await page.goto("/insurer");
+  await expect(page.getByText(/Disputed by Lanka Reefer Logistics/)).toBeVisible();
+});
