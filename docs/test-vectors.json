@@ -1,0 +1,147 @@
+{
+  "format": "beluga-test-vectors/1",
+  "note": "Reproduce every field byte for byte. Keys are the public RFC 8032 test keys: never use them on a real node.",
+  "algorithms": {
+    "canonical": "JSON, object keys sorted by UTF-16 code unit, no whitespace, numbers as JavaScript prints them, UTF-8 bytes",
+    "hash": "BLAKE2b with a 32-byte digest over the canonical bytes, lower-case hex",
+    "signature": "Ed25519 (RFC 8032) over the canonical bytes, lower-case hex",
+    "genesis_prev": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "keys": {
+    "A": {
+      "secret": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+      "public": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    },
+    "B": {
+      "secret": "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+      "public": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
+    }
+  },
+  "canonical": [
+    {
+      "input": {
+        "b": 2,
+        "a": 1
+      },
+      "output": "{\"a\":1,\"b\":2}"
+    },
+    {
+      "input": {
+        "t": -19.75,
+        "n": 22,
+        "z": 0.1,
+        "neg0": 0
+      },
+      "output": "{\"n\":22,\"neg0\":0,\"t\":-19.75,\"z\":0.1}"
+    },
+    {
+      "input": {
+        "door": false,
+        "text": "Colombo → Rotterdam",
+        "list": [
+          3,
+          1,
+          2
+        ]
+      },
+      "output": "{\"door\":false,\"list\":[3,1,2],\"text\":\"Colombo → Rotterdam\"}"
+    },
+    {
+      "input": {
+        "nested": {
+          "y": null,
+          "x": [
+            {
+              "b": 1,
+              "a": 2
+            }
+          ]
+        }
+      },
+      "output": "{\"nested\":{\"x\":[{\"a\":2,\"b\":1}],\"y\":null}}"
+    }
+  ],
+  "readings": [
+    {
+      "body": {
+        "v": 1,
+        "container": "MSKU1234567",
+        "node": "A",
+        "seq": 1,
+        "ts": "2026-12-01T06:00:00.000Z",
+        "t_air_c": -21.94,
+        "t_probe_c": -22.1,
+        "rh": 71.5,
+        "case_c": 11.2,
+        "door": false,
+        "tilt_deg": 0.8,
+        "lat": 6.94,
+        "lon": 79.84,
+        "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "canonical": "{\"case_c\":11.2,\"container\":\"MSKU1234567\",\"door\":false,\"lat\":6.94,\"lon\":79.84,\"node\":\"A\",\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"rh\":71.5,\"seq\":1,\"t_air_c\":-21.94,\"t_probe_c\":-22.1,\"tilt_deg\":0.8,\"ts\":\"2026-12-01T06:00:00.000Z\",\"v\":1}",
+      "hash": "2a759318bd3e736651e49cd3fd6792a917edc9ee555ca9a6ad166831f07089a6",
+      "sig": "805d5087cfdcea77b566e82c61bb94cd1da52ea6870a838bdb90fc29a72a254b0435cdaac8e9696bcfc4a4fb6885be2ffb1d01f6e856df9088291bc90597ec05"
+    },
+    {
+      "body": {
+        "v": 1,
+        "container": "MSKU1234567",
+        "node": "A",
+        "seq": 2,
+        "ts": "2026-12-01T06:30:00.000Z",
+        "t_air_c": -22,
+        "t_probe_c": -22.05,
+        "rh": 71.5,
+        "case_c": 11.2,
+        "door": false,
+        "tilt_deg": 0.8,
+        "lat": 6.94,
+        "lon": 79.84,
+        "prev": "2a759318bd3e736651e49cd3fd6792a917edc9ee555ca9a6ad166831f07089a6"
+      },
+      "canonical": "{\"case_c\":11.2,\"container\":\"MSKU1234567\",\"door\":false,\"lat\":6.94,\"lon\":79.84,\"node\":\"A\",\"prev\":\"2a759318bd3e736651e49cd3fd6792a917edc9ee555ca9a6ad166831f07089a6\",\"rh\":71.5,\"seq\":2,\"t_air_c\":-22,\"t_probe_c\":-22.05,\"tilt_deg\":0.8,\"ts\":\"2026-12-01T06:30:00.000Z\",\"v\":1}",
+      "hash": "89e600044ff721573cb6aced0b6356e222a4e76bc2a6ad02449e492eb2004e0a",
+      "sig": "bd376be859fc3e3e009f5119d42b1ab2945301219a9403c0ac3d8ee6f977fd11355e74d9c4a38f99c4bf992fec4131a7114765049078b474a640bc049030a701"
+    }
+  ],
+  "attestation": {
+    "by": "B",
+    "over": "A#1",
+    "body": {
+      "container": "MSKU1234567",
+      "node": "A",
+      "seq": 1,
+      "hash": "2a759318bd3e736651e49cd3fd6792a917edc9ee555ca9a6ad166831f07089a6"
+    },
+    "canonical": "{\"container\":\"MSKU1234567\",\"hash\":\"2a759318bd3e736651e49cd3fd6792a917edc9ee555ca9a6ad166831f07089a6\",\"node\":\"A\",\"seq\":1}",
+    "sig": "c68a588df69a4a3dca37480e3f68e64de30a3b4341be8b7e358372fa8dac13432cb3962c16840da99acab78d4adb4cfa92baef9f6960b223a4ca90fe943cb10a"
+  },
+  "satellite": {
+    "body": {
+      "v": 1,
+      "c": "MSKU1234567",
+      "t": "2026-12-01T07:00:00.000Z",
+      "n": 2,
+      "lo": -22,
+      "hi": -21.9,
+      "avg": -22,
+      "door": 0,
+      "tilt": 0,
+      "seq": 2
+    },
+    "canonical": "{\"avg\":-22,\"c\":\"MSKU1234567\",\"door\":0,\"hi\":-21.9,\"lo\":-22,\"n\":2,\"seq\":2,\"t\":\"2026-12-01T07:00:00.000Z\",\"tilt\":0,\"v\":1}",
+    "sigs": [
+      {
+        "n": "A",
+        "s": "e524a95b12ac410b04103b483e4c3dd7ab37bf3209af9242aba9a08c9ce3dcfeebc1e583a369837fd41952541d043c875d6afd8dd62ba73333b21f858f5f1906"
+      },
+      {
+        "n": "B",
+        "s": "b1101ef081672cea0983d6638d9357b83a2482036088a7a29f9c096a5fd01bace94f4a421b2f6afa77ce268a649c2546c5efb75bf1f27a0e724adec7a20e4a0a"
+      }
+    ]
+  },
+  "blake2b_empty": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8",
+  "sign_empty_by_A": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+}

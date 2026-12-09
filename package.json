@@ -15,6 +15,7 @@
     "test": "pnpm -r test",
     "start": "pnpm --filter @beluga/web start",
     "tunnel": "node scripts/tunnel.mjs",
+    "field-tests": "node --experimental-strip-types --no-warnings scripts/field-tests.ts",
     "e2e": "playwright test"
   },
   "devDependencies": {
