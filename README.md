@@ -125,9 +125,26 @@ Degree-minutes above −18 °C on the trusted series, banded Good / Watch / At r
 
 Each hour at temperature T uses up 1 / HQL(T) of the product's high-quality life (the time-temperature tolerance approach for frozen food). HQL values are demo figures in `packages/core/src/shelflife.ts`, to be replaced with the buyer's specification.
 
-## Adoption
+## Hackathon submission (UniHack 2026)
 
-See [docs/ADOPTION.md](docs/ADOPTION.md).
+| Requirement | Where |
+|---|---|
+| Public repo, Apache 2.0 | This repo, [LICENSE](LICENSE) |
+| Testnet only | Cardano Preprod and Midnight Preview; no mainnet keys or funds anywhere |
+| No secrets in the repo | Demo wallets live in the git-ignored `.env` (template: [.env.example](.env.example)). `pnpm check:secrets` scans every tracked file and runs in CI |
+| README | This file |
+| Demo video (2 to 4 minutes) | _Link added after recording_ |
+| Adoption brief | [docs/ADOPTION.md](docs/ADOPTION.md) |
+
+### Recording the demo
+
+1. `pnpm build`, then `pnpm start`, `pnpm sim` and (for the phone) `pnpm tunnel` in three terminals.
+2. Dashboard: three nodes verified, live temperature, 3D reefer view and route.
+3. Shipment: seller proposes, forwarder and buyer sign with a fingerprint, buyer locks tADA in the escrow.
+4. Demo control: tamper with node C and show it is outvoted by A and B.
+5. Confirm the handovers, wait for arrival, settle, and open the Cardanoscan links.
+6. Download the evidence pack and run `pnpm verify-evidence <file> --online`.
+7. Insurer tab, then "Start a failure voyage" for the refund case.
 
 ## Contributing
 
