@@ -47,7 +47,7 @@ export function claimFile(container: string) {
     } else cur = null;
   }
 
-  const outvoted = db.prepare("SELECT ts, detail FROM events WHERE container=? AND kind IN ('sensor_disagreement','chain_break','bad_signature','key_changed','door_open') ORDER BY id").all(container) as Row[];
+  const outvoted = db.prepare("SELECT ts, detail FROM events WHERE container=? AND kind IN ('sensor_disagreement','chain_break','bad_signature','key_changed','door_open','gap') ORDER BY id").all(container) as Row[];
   const a = db.prepare("SELECT amount_lovelace, lock_tx, settle_tx, settle_json FROM agreements WHERE container=?").get(container) as Row | undefined;
   const checks = verifyEvidence(evidencePack(container));
   return {
