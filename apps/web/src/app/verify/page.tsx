@@ -28,6 +28,7 @@ export default async function Verify({ searchParams }: { searchParams: Promise<R
           <Row k="Hash chain" v={r.chain_ok ? "linked to previous" : "broken"} />
           <Row k="Countersigned by" v={v.attestedBy.length ? `nodes ${v.attestedBy.join(", ")}` : "none"} />
           <Row k="Quality so far" v={`${v.riskSoFar.band} · ${v.riskSoFar.degreeMinutes} degree-minutes over`} />
+          {v.sealNo && <Row k="Container seal at packing" v={v.sealNo} />}
           <p className="num text-[11px] text-slate-500 break-all">hash {String(r.hash)}</p>
           <p className="num text-[11px] text-slate-500 break-all">node key {v.pubkey}</p>
         </div>

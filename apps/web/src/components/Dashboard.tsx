@@ -7,6 +7,7 @@ import { RouteMap } from "./RouteMap";
 import { LiveQR } from "./LiveQR";
 import { Alerts } from "./Alerts";
 import dynamic from "next/dynamic";
+import { NODE_POSITIONS } from "@beluga/core";
 
 const Container3D = dynamic(() => import("./Container3D"), { ssr: false, loading: () => <div className="h-[300px] md:h-[340px]" /> });
 
@@ -104,7 +105,7 @@ export function Dashboard({ container }: { container: string }) {
                     <p className="text-xs text-slate-400 truncate">
                       {p ? `sig ${p.sig_ok ? "✓" : "✗"} · chain ${p.chain_ok ? "✓" : "✗"} · ${p.attested}/2 countersigned · case ${p.case_c.toFixed(0)} °C` : "no data"}
                     </p>
-                    <p className="num text-[10px] text-slate-500 truncate">{snap?.nodes.find((x) => x.node === n)?.pubkey.slice(0, 24)}…</p>
+                    <p className="text-[11px] text-slate-500 truncate">{NODE_POSITIONS[n as "A" | "B" | "C"]} · <span className="num">{snap?.nodes.find((x) => x.node === n)?.pubkey.slice(0, 16)}…</span></p>
                   </div>
                 </li>
               );

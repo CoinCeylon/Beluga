@@ -45,6 +45,8 @@ export function verifyReading(container: string, node: string, seq: number, hash
   const trusted = db.prepare("SELECT value, status, agreeing, outliers FROM trusted WHERE container=? AND seq=?").get(container, seq) as Row | undefined;
   const pubkey = db.prepare("SELECT pubkey FROM nodes WHERE container=? AND node=?").get(container, node) as Row | undefined;
   const anchors = db.prepare("SELECT stage, report_hash, anchor_tx FROM handovers WHERE container=? AND anchor_tx IS NOT NULL ORDER BY id").all(container) as Row[];
+  const sealed = db.prepare("SELECT report FROM handovers WHERE container=? AND stage='sealed'").get(container) as Row | undefined;
+  const sealNo = sealed?.report ? ((JSON.parse(sealed.report as string).seal_no as string | undefined) ?? null) : null;
   const agreement = db.prepare("SELECT lock_tx, settle_tx FROM agreements WHERE container=?").get(container) as Row | undefined;
   const all = db.prepare("SELECT ts, value FROM trusted WHERE container=? AND seq<=? ORDER BY seq").all(container, seq) as { ts: string; value: number | null }[];
   return {
@@ -56,6 +58,7 @@ export function verifyReading(container: string, node: string, seq: number, hash
     pubkey: (pubkey?.pubkey as string) ?? null,
     riskSoFar: scoreRisk(all, riskConfig(container)),
     anchors,
+    sealNo,
     agreement: agreement ?? null,
   };
 }

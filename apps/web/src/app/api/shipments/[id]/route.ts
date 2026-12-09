@@ -11,7 +11,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 // POST { action, role, assertion, ... } — every action needs a fresh fingerprint (passkey) by that role.
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const body = (await req.json()) as { action: string; role: Role; assertion?: never; stage?: StageId; amountAda?: number; reason?: string; terms?: Partial<TermsInput> };
+  const body = (await req.json()) as { action: string; role: Role; assertion?: never; stage?: StageId; amountAda?: number; reason?: string; sealNo?: string; terms?: Partial<TermsInput> };
   try {
     if (body.role === "insurer") throw new Error("The insurer can only view");
     await requirePasskey(req, body.role, body.assertion);
@@ -30,7 +30,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         await lockFunds(id);
         break;
       case "handover":
-        await confirmHandover(id, body.stage!, body.role);
+        await confirmHandover(id, body.stage!, body.role, body.sealNo);
         break;
       case "dispute":
         disputeHandover(id, body.stage!, body.role, body.reason ?? "");

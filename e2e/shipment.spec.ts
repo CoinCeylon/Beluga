@@ -44,7 +44,9 @@ test("full shipment: agree, lock, hand over, settle, verify evidence", async ({ 
   await expect(page.getByText(/locked/i).first()).toBeVisible();
 
   await role("Seller");
+  await page.getByLabel("Container seal number").fill("MLCN4471203");
   await handover("Packed and sealed");
+  await expect(page.getByText("MLCN4471203").first()).toBeVisible();
   await role("Freight forwarder");
   await handover("Packed and sealed");
   await handover("Loaded on vessel");
@@ -92,7 +94,9 @@ test("a refused handover is marked disputed and custody moves on", async ({ page
   await expect(page.getByText("90%", { exact: true })).toBeVisible();
   await role("Freight forwarder"); await act("Sign terms");
   await role("Buyer"); await act("Sign terms"); await act(/Lock 40 tADA/);
-  await role("Seller"); await act("Confirm", sealed);
+  await role("Seller");
+  await page.getByLabel("Container seal number").fill("MLCN4471203");
+  await act("Confirm", sealed);
 
   await role("Freight forwarder");
   await sealed.getByRole("button", { name: "Refuse" }).click();
