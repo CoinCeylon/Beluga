@@ -19,3 +19,5 @@ contracts/midnight/src/managed/*/keys/
 contracts/midnight/data/
 cloudflared.exe
 cloudflared
+test-results/
+playwright-report/

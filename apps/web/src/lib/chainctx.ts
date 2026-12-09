@@ -8,7 +8,8 @@ export function mnemonic(role: ChainRole): string[] | null {
   return v ? v.trim().split(/\s+/) : null;
 }
 
-export const chainEnabled = () => !!(mnemonic("buyer") && mnemonic("seller") && mnemonic("forwarder"));
+// BELUGA_CHAIN_OFF=1 forces the offline flow (end-to-end tests, rehearsals without tADA).
+export const chainEnabled = () => process.env.BELUGA_CHAIN_OFF !== "1" && !!(mnemonic("buyer") && mnemonic("seller") && mnemonic("forwarder"));
 
 type Info = { address: string; pkh: string };
 const g = globalThis as unknown as { __walletInfo?: Partial<Record<ChainRole, Info>> };
