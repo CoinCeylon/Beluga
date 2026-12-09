@@ -84,9 +84,14 @@ test("a refused handover is marked disputed and custody moves on", async ({ page
   };
   const sealed = page.locator("li", { hasText: "Packed and sealed" });
 
-  await role("Seller"); await act(/Propose terms/);
+  // Agreement wizard: the seller sets their own amount and bands.
+  await role("Seller");
+  await page.getByLabel("Payment locked by the buyer (tADA)").fill("40");
+  await page.getByLabel("Band 2 seller percent").fill("90");
+  await act(/Propose terms \(40 tADA\)/);
+  await expect(page.getByText("90%", { exact: true })).toBeVisible();
   await role("Freight forwarder"); await act("Sign terms");
-  await role("Buyer"); await act("Sign terms"); await act(/Lock \d+ tADA/);
+  await role("Buyer"); await act("Sign terms"); await act(/Lock 40 tADA/);
   await role("Seller"); await act("Confirm", sealed);
 
   await role("Freight forwarder");

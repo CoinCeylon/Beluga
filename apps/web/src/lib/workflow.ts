@@ -4,6 +4,7 @@ import { db } from "./db";
 import { chain, chainEnabled, mnemonic, walletInfo } from "./chainctx";
 import { containerSnapshot } from "./queries";
 import { STAGES, type Role, type StageId } from "./roles";
+import type { TermsInput } from "./terms";
 import type { Role as ChainRole } from "@beluga/chain";
 
 type Row = Record<string, unknown>;
@@ -96,7 +97,7 @@ export async function shipment(container: string) {
   };
 }
 
-export async function createAgreement(container: string, amountAda: number) {
+export async function createAgreement(container: string, input: TermsInput) {
   if (db.prepare("SELECT 1 FROM agreements WHERE container=?").get(container)) throw new Error("Agreement already exists");
   const nodes = db.prepare("SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node").all(container) as Row[];
   if (nodes.length !== 3) throw new Error("Start the container's nodes first, so their keys go into the terms");
@@ -104,17 +105,17 @@ export async function createAgreement(container: string, amountAda: number) {
   const t0 = Date.now();
   const terms = {
     container,
-    product: "Frozen yellowfin tuna loins, 18 t",
+    product: `${input.product}, ${input.quantityT} t`,
     route: "Colombo (LKCMB) → Rotterdam (NLRTM)",
     limitC: -18,
     buyer: buyer?.pkh ?? "", seller: seller?.pkh ?? "", forwarder: forwarder?.pkh ?? "",
     nodeKeys: nodes.map((n) => n.pubkey as string),
-    bands: DEFAULT_BANDS,
-    deadline: t0 + 30 * DAY,
-    reclaimAfter: t0 + 45 * DAY,
+    bands: input.bands,
+    deadline: t0 + input.deadlineDays * DAY,
+    reclaimAfter: t0 + (input.deadlineDays + 15) * DAY,
   };
   db.prepare("INSERT INTO agreements (container, terms, amount_lovelace, seller_at, created_at) VALUES (?,?,?,?,?)")
-    .run(container, JSON.stringify(terms), Math.round(amountAda * 1e6), now(), now());
+    .run(container, JSON.stringify(terms), Math.round(input.amountAda * 1e6), now(), now());
   event(container, "agreement", "Seller proposed the shipment terms and confirmed with fingerprint.");
 }
 

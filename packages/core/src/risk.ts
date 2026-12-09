@@ -5,6 +5,26 @@
 export interface RiskConfig {
   limitC: number; // product must stay at or below this
   bands: { watch: number; atRisk: number; reject: number }; // degree-minutes
+  /** Seller payout per band; defaults to PAYOUT_BY_BAND. */
+  payout?: Record<RiskBand, number>;
+}
+
+/** One agreed payout band, as written into the escrow datum: up to maxDegreeMinutes pays sellerPct. */
+export interface PayoutBand { maxDegreeMinutes: number; sellerPct: number }
+
+/**
+ * Risk bands that follow the agreement's payout bands, so the dashboard, the
+ * insurer view and the escrow all name the same outcome. Expects three bands;
+ * anything beyond the third pays 0% (Reject).
+ */
+export function riskConfigFromBands(bands: PayoutBand[], limitC = -18): RiskConfig {
+  const [b0, b1, b2] = bands;
+  if (!b0 || !b1 || !b2) return { ...FROZEN_SEAFOOD, limitC };
+  return {
+    limitC,
+    bands: { watch: b0.maxDegreeMinutes, atRisk: b1.maxDegreeMinutes, reject: b2.maxDegreeMinutes },
+    payout: { Good: b0.sellerPct, Watch: b1.sellerPct, "At risk": b2.sellerPct, Reject: 0 },
+  };
 }
 
 export const FROZEN_SEAFOOD: RiskConfig = {
@@ -42,6 +62,8 @@ export function scoreRisk(points: { ts: string; value: number | null }[], cfg: R
     }
   }
   const { watch, atRisk, reject } = cfg.bands;
-  const band: RiskBand = dm >= reject ? "Reject" : dm >= atRisk ? "At risk" : dm >= watch ? "Watch" : "Good";
-  return { degreeMinutes: Math.round(dm * 10) / 10, minutesAbove: Math.round(above), maxC, band, payoutPct: PAYOUT_BY_BAND[band] };
+  // Same boundaries as the escrow: a band covers degree-minutes up to and including its limit.
+  const d = Math.round(dm * 10) / 10;
+  const band: RiskBand = d > reject ? "Reject" : d > atRisk ? "At risk" : d > watch ? "Watch" : "Good";
+  return { degreeMinutes: d, minutesAbove: Math.round(above), maxC, band, payoutPct: (cfg.payout ?? PAYOUT_BY_BAND)[band] };
 }

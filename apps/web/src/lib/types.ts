@@ -2,6 +2,7 @@
 export interface Snapshot {
   container: string;
   limitC: number;
+  agreed: { product: string; route: string } | null;
   nodes: { node: string; pubkey: string }[];
   perNode: { node: string; seq: number; ts: string; t_air: number; t_probe: number; case_c: number; sig_ok: number; chain_ok: number; attested: number; hash: string }[];
   trusted: { seq: number; ts: string; value: number | null; status: "trusted" | "provisional" | "disagreement"; agreeing: string; outliers: string }[];
