@@ -3,6 +3,7 @@ import { VOYAGE_DAYS, blake2b256Hex, canonicalBytes, voyageSummary, verifyHex, s
 import { db } from "./db";
 import { chain, chainEnabled, mnemonic, walletInfo } from "./chainctx";
 import { containerSnapshot } from "./queries";
+import { proofStatus } from "./midnight";
 import { STAGES, type Role, type StageId } from "./roles";
 import type { TermsInput } from "./terms";
 import type { Role as ChainRole } from "@beluga/chain";
@@ -94,6 +95,7 @@ export async function shipment(container: string) {
         disputed_by: h?.disputed_by ?? null, dispute_reason: h?.dispute_reason ?? null, disputed_at: h?.disputed_at ?? null };
     }),
     summary: s ? { ...JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
+    midnight: proofStatus(container, a ? Number(JSON.parse(a.terms as string).limitC ?? -18) : -18),
   };
 }
 

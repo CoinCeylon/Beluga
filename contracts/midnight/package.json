@@ -10,9 +10,11 @@
     "proof-server": "docker run --rm -p 6300:6300 midnightntwrk/proof-server:9.0.2",
     "address": "node --experimental-strip-types --no-warnings src/deploy/address.ts",
     "dust": "node --experimental-strip-types --no-warnings src/deploy/dust.ts",
-    "deploy": "node --experimental-strip-types --no-warnings src/deploy/deploy.ts"
+    "deploy": "node --experimental-strip-types --no-warnings src/deploy/deploy.ts",
+    "prove": "node --experimental-strip-types --no-warnings src/deploy/prove.ts"
   },
   "dependencies": {
+    "@beluga/core": "workspace:*",
     "@midnight-ntwrk/compact-runtime": "0.21.0",
     "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
     "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
