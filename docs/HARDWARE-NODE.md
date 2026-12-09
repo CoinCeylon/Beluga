@@ -127,6 +127,27 @@ curl http://<laptop-ip>:3000/api/sim/control      # prints a line of JSON such a
 
 If that hangs, see Troubleshooting below before going on.
 
+### Working apart: the Pi and the laptop in different places
+
+The Pi doesn't need to be on the laptop's Wi-Fi. It only needs to reach the app over the internet, and the laptop can give it a public HTTPS address with a Cloudflare tunnel:
+
+1. **On the laptop** (the person running the app): `pnpm dev`, then in a second terminal `pnpm tunnel`. It prints an address like `https://quiet-river-1234.trycloudflare.com`. Send that address to the person with the Pi.
+2. **On the Pi**, anywhere with internet: check the address works, then use it everywhere this guide says `http://<laptop-ip>:3000`:
+
+```bash
+curl https://quiet-river-1234.trycloudflare.com/api/sim/control
+HW_NODES="A:ds18b20" INGEST_URL=https://quiet-river-1234.trycloudflare.com/api/ingest pnpm sim
+```
+
+3. Both of you can open the same address in a browser to watch the dashboard, and the laptop person clicks **Start a new voyage** as usual.
+
+Good to know:
+
+- The laptop has to stay on, with `pnpm dev` and `pnpm tunnel` running.
+- The address changes every time `pnpm tunnel` restarts. Send the new one and restart the node on the Pi with it (or edit `INGEST_URL` in the service file).
+- If the internet drops on either side, the Pi keeps its readings in its outbox and sends them all when the link is back, so nothing is lost.
+- On demo day, put both machines on one phone hotspot and use the laptop's IP as in the rest of this guide. A local network is quicker and doesn't depend on the venue's internet.
+
 ## 6. Run the real node
 
 **Run only one node program per container.** If `pnpm sim` is running on the laptop, stop it (Ctrl+C) first. Two programs would fight over nodes A, B and C with different keys.
@@ -237,7 +258,7 @@ The laptop's IP can change between networks. If it does, edit the file, then `su
 | Probe reads `85000` (85 °C) | Probe not getting enough power, or no pull-up resistor | Check the red wire is on 3.3 V and the 4.7 kΩ resistor is in place; shorten long wires |
 | Only some probes appear | One probe's wire loose | Re-seat the jumpers; test each probe alone |
 | `node A: sensor not readable, skipping` | The probe disappeared or its reading failed its checksum | Check the wiring; the node stays silent until it reads again (that's the intended behaviour) |
-| `waiting for app: fetch failed` | Pi can't reach the laptop | Same Wi-Fi? Right IP? Windows firewall allowed Node.js on Private networks? Try `curl http://<laptop-ip>:3000/api/sim/control` from the Pi |
+| `waiting for app: fetch failed` | Pi can't reach the laptop | Same Wi-Fi? Right IP? Windows firewall allowed Node.js on Private networks? Try `curl http://<laptop-ip>:3000/api/sim/control` from the Pi. Working apart: is `pnpm tunnel` still running, and is it still the same address? |
 | Nothing new appears on the dashboard | Readings ignored as duplicates of the old voyage | Click **Start a new voyage** |
 | Node A shows **outvoted** | `HW_FOLLOW=0` is set, or two real probes are in different places | Remove `HW_FOLLOW=0`, or put all probes in the same cold box |
 | Evidence log says a node "presented a new public key" | Node software ran from another folder or machine (new keys) | Expected after switching laptop ↔ Pi; click **Start a new voyage** to start a clean record |
