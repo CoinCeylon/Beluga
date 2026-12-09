@@ -10,6 +10,7 @@ export interface Control {
   paused: boolean;
   speed: number; // voyage minutes per tick
   reset?: number; // changes when the app starts a new voyage
+  failAtDay?: number | null; // failure-voyage preset: compressor dies on this voyage day
 }
 
 export const DEFAULT_CONTROL: Control = { scenario: "normal", fault: "none", offline: false, paused: false, speed: 30 };
