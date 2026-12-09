@@ -22,6 +22,16 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | 3D reefer view, offline route map, dynamic QR with a public check page | Working |
 | Shelf-life forecast (time-temperature tolerance model) | Working |
 | Midnight compliance proof: deployed on Midnight Preview, one proof submitted (contract `f2021366b826…`, see [contracts/midnight](contracts/midnight/README.md)) | Working |
+| Whole-voyage Midnight proof: `pnpm prove <evidence pack>` proves every batch of 12 readings; the app checks each batch against its own signed readings and shows "N of M proven" | Working (dry run verified; Preview run from the laptop, see [DEPLOY.md](contracts/midnight/DEPLOY.md)) |
+| Smart alerts: warming trend with time to breach, door left open, tilt, silent node, outvoted node, sensor drift | Working |
+| Agreement wizard: the seller sets amount, quantity, payout bands and deadline; plain-words preview before signing | Working |
+| Handover refusal: a party refuses with a reason, the dispute is hashed on Cardano and shown to the insurer | Working |
+| Container seal number at packing (in the anchored report), node positions in the container | Working |
+| Hourly signed satellite summary at sea (about 320 bytes, 2 of 3 node signatures) | Working (link simulated) |
+| Power-cut gap event in the evidence log | Working |
+| Printable claim report with a plain-language summary (`/insurer/report`) | Working |
+| Installable on a phone (web app manifest, home-screen icon) | Working |
+| Node tests T2–T9 (`pnpm field-tests`) and shared test vectors ([docs/test-vectors.json](docs/test-vectors.json)) | 7 of 7 pass on simulated nodes ([docs/tests.md](docs/tests.md)) |
 
 ## Screenshots
 
