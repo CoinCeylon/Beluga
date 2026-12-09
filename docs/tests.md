@@ -19,11 +19,11 @@ pnpm field-tests --hardware   # with real probes: asks you to warm or unplug a p
 | Test | Pass when | How the script checks it | Hardware |
 | --- | --- | --- | --- |
 | T1 Cold survival | Case electronics stay above 5 °C for 2 h in the freezer | Not scripted: the Peltier case was cut | Physical only, skipped |
-| T2 Agreement | One sensor reading wrong raises a "sensor disagreement" | Sim fault "tamper" (node C reads off), waits for the event | Needs all three probes in the same cold box (one real probe at room temperature already disagrees with two simulated ones); then warm one in your hand, within 3 min |
+| T2 Agreement | One sensor reading wrong raises a "sensor disagreement" | Sim fault "tamper" (node C reads off), waits for the event | With one probe the simulated nodes follow it, so it can't disagree: run T2 in software. With two or three probes in the same cold box, warm the second one in your hand, within 3 min |
 | T3 Door | Opening the door logs a door event | Sim scenario "door open", waits for the event | Door switch stays simulated on the Pi |
 | T4 Tamper | Tilting a node more than 30° raises a tilt alert | Sim tilts node C 35–45° when tampering starts; checks the reading and the alert | Tilt stays simulated on the Pi (no accelerometer) |
 | T5 Offline | No link for a while, then every reading arrives with no gap | Link off 10 s (about 2.5 voyage hours), back on; no hole in the trusted series, no chain break | Pull the Pi's network cable for 30 min instead |
-| T6 Power cut | After a restart the chain continues and a gap is logged | Asks you to stop and restart the node; checks for no chain break and reports any gap event | Pull the Pi's power for 1 min: a "gap" event appears, because real readings use wall-clock time |
+| T6 Power cut | After a restart the chain continues with no break | Asks you to stop and restart the node; checks for no chain break and reports any gap event | Pull the Pi's power for 1 min: the chain continues. Readings carry voyage time, so no gap is logged; a gap event appears when one node goes quiet while the others keep running (T9) |
 | T7 Signature | A reading edited after signing is rejected | Sends an honest and an edited reading to a scratch container; the edited one is flagged and excluded | Same on any node |
 | T8 QR | The check page shows the right node and a fresh reading | Opens `/verify` for the latest reading like a phone scan; signature valid, at most 2 intervals behind | Scan the dashboard QR with a phone too |
 | T9 Peer failure | With one node down, the other two still give a trusted value | Sim fault "dead" (node C), waits for the silent-node alert; latest point trusted by A and B | Unplug one probe |

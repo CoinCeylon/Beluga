@@ -98,7 +98,7 @@ const TESTS: Record<string, { name: string; run: () => Promise<string> }> = {
     },
   },
   T6: {
-    name: "Power cut: after a restart the chain continues (and a gap is logged on a real node)",
+    name: "Power cut: after a restart the chain continues",
     run: async () => {
       const base = await maxEvent();
       await ask("Stop the node software (Ctrl+C on `pnpm sim`, or pull the Pi's power), wait 1 minute, start it again.");
@@ -108,7 +108,7 @@ const TESTS: Record<string, { name: string; run: () => Promise<string> }> = {
       const breaks = ev.filter((e) => e.kind === "chain_break");
       if (breaks.length) throw new Error(`${breaks.length} chain breaks after the restart`);
       const gap = ev.find((e) => e.kind === "gap");
-      return `chain continues${gap ? `; ${gap.detail}` : " (the sim keeps voyage time across restarts, so no gap is expected; a real node logs one)"}`;
+      return `chain continues${gap ? `; ${gap.detail}` : " (readings carry voyage time, which carries on across restarts, so no gap is expected)"}`;
     },
   },
   T7: {
