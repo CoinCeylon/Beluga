@@ -1,5 +1,5 @@
 import "server-only";
-import { scoreRisk, FROZEN_SEAFOOD, predictShelfLife } from "@beluga/core";
+import { scoreRisk, FROZEN_SEAFOOD, predictShelfLife, detectAlerts } from "@beluga/core";
 import { db } from "./db";
 
 type Row = Record<string, unknown>;
@@ -19,6 +19,7 @@ export function containerSnapshot(container: string, limit = 400) {
     FROM readings r WHERE r.container=? AND r.seq=(SELECT MAX(seq) FROM readings WHERE container=r.container AND node=r.node)`).all(container) as Row[];
   const events = db.prepare("SELECT id, ts, kind, node, detail FROM events WHERE container=? ORDER BY id DESC LIMIT 30").all(container) as Row[];
   const last = readings.at(-1);
+  const alerts = detectAlerts({ limitC: FROZEN_SEAFOOD.limitC, trusted: trusted as never, readings: readings as never });
   return {
     container,
     limitC: FROZEN_SEAFOOD.limitC,
@@ -30,6 +31,7 @@ export function containerSnapshot(container: string, limit = 400) {
     shelf,
     position: last ? { lat: last.lat, lon: last.lon, ts: last.ts } : null,
     totals: { readings: Number(totals.n ?? 0), sigOk: Number(totals.sig ?? 0), chainOk: Number(totals.chain ?? 0), attestations: Number(att.n ?? 0), attestOk: Number(att.ok ?? 0) },
+    alerts,
     events,
   };
 }

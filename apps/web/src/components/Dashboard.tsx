@@ -5,6 +5,7 @@ import { TempChart, NODE_COLORS } from "./TempChart";
 import { SimPanel } from "./SimPanel";
 import { RouteMap } from "./RouteMap";
 import { LiveQR } from "./LiveQR";
+import { Alerts } from "./Alerts";
 import dynamic from "next/dynamic";
 
 const Container3D = dynamic(() => import("./Container3D"), { ssr: false, loading: () => <div className="h-[300px] md:h-[340px]" /> });
@@ -14,7 +15,7 @@ const BAND_STYLE: Record<string, string> = {
 };
 const EVENT_ICON: Record<string, string> = {
   door_open: "🚪", agreement: "✍️", escrow_locked: "🔒", handover: "🤝", handover_anchored: "⚓", summary_requested: "📋", summary_signed: "🖊️", escrow_settled: "💸", excursion_start: "🔥", excursion_end: "❄️", sensor_disagreement: "⚠️", sensors_agree: "✅",
-  chain_break: "⛓️", bad_signature: "✖️", key_changed: "🔑",
+  chain_break: "⛓️", bad_signature: "✖️", key_changed: "🔑", alert: "🔔",
 };
 
 export function Dashboard({ container }: { container: string }) {
@@ -65,6 +66,8 @@ export function Dashboard({ container }: { container: string }) {
         <Stat label="Verified readings" value={`${snap?.totals.sigOk ?? 0}/${snap?.totals.readings ?? 0}`}
           sub={`${snap?.totals.attestOk ?? 0} peer countersignatures`} tone="text-ok" />
       </section>
+
+      {snap ? <Alerts alerts={snap.alerts} /> : null}
 
       <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
         <div className="panel p-4 lg:col-span-2">

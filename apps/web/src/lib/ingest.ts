@@ -4,6 +4,7 @@ import {
   type Attestation, type NodeId, type Reading,
 } from "@beluga/core";
 import { db, tx } from "./db";
+import { containerSnapshot } from "./queries";
 
 type Row = Record<string, unknown>;
 
@@ -70,7 +71,18 @@ export function ingest(readings: Reading[], attestations: Attestation[] = []): I
       for (const seq of [...seqs].sort((a, b) => a - b)) recomputeTrusted(container, seq);
     }
   });
+  for (const container of touched.keys()) logNewAlerts(container);
   return res;
+}
+
+// Each alert goes into the evidence log once, when it first fires, so the record shows who was warned and when.
+// Outvoted nodes and excursions already have their own events.
+const activeAlerts = new Map<string, Set<string>>();
+function logNewAlerts(container: string) {
+  const alerts = containerSnapshot(container, 200).alerts.filter((a) => !/^(outvoted|above):/.test(a.key) && a.level !== "info" || a.key.startsWith("drift:"));
+  const seen = activeAlerts.get(container) ?? new Set<string>();
+  for (const a of alerts) if (!seen.has(a.key)) addEvent(container, a.ts, "alert", a.node ?? null, `${a.title}. ${a.detail}`);
+  activeAlerts.set(container, new Set(alerts.map((a) => a.key)));
 }
 
 function recomputeTrusted(container: string, seq: number) {
