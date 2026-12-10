@@ -1,5 +1,6 @@
 import { authError, requireOperator } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { route } from '@/lib/route';
 
 const DEFAULT = { scenario: 'normal', fault: 'none', offline: false, paused: false, speed: 30 };
 
@@ -9,13 +10,13 @@ function read(container: string) {
   return { ...DEFAULT, ...(row ? JSON.parse(row.json) : {}) };
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const container = new URL(req.url).searchParams.get('container') ?? 'MSKU1234567';
   return Response.json(read(container));
 }
 
 // GET stays open: the nodes poll it. Changing the demo is for the operator only.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     requireOperator(req);
   } catch (e) {
@@ -28,3 +29,6 @@ export async function POST(req: Request) {
   ).run(container, JSON.stringify(next));
   return Response.json(next);
 }
+
+export const GET = route('sim/control', handleGET);
+export const POST = route('sim/control', handlePOST);

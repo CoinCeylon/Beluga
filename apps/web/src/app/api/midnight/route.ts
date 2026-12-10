@@ -1,9 +1,10 @@
 import { authError, requireOperator } from '@/lib/auth';
 import { saveProofRun } from '@/lib/midnight';
+import { route } from '@/lib/route';
 import type { MidnightProofRun } from '@beluga/core';
 
 // Receives the result of `pnpm prove <evidence.json> --post <app url>` from contracts/midnight.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     requireOperator(req);
   } catch (e) {
@@ -13,3 +14,5 @@ export async function POST(req: Request) {
   const r = saveProofRun(run);
   return r.ok ? Response.json(r) : Response.json({ error: r.error }, { status: 400 });
 }
+
+export const POST = route('midnight', handlePOST);

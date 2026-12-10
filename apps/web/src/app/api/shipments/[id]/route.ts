@@ -1,6 +1,7 @@
 import { AuthError, authError, requireAccount } from '@/lib/auth';
 import { verifyPasskey } from '@/lib/passkey';
 import type { Role, StageId } from '@/lib/roles';
+import { route } from '@/lib/route';
 import { validateTerms, type TermsInput } from '@/lib/terms';
 import { accountIdForWallet, verifyWalletProof, type WalletProof } from '@/lib/wallets';
 import {
@@ -17,7 +18,7 @@ import {
   submitSigned,
 } from '@/lib/workflow';
 
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     requireAccount(req);
   } catch (e) {
@@ -29,7 +30,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
 // POST { action, assertion, ... }. The role comes from the signed-in account, and every action needs a fresh
 // fingerprint with one of that account's own passkeys.
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const body = (await req.json()) as {
     action: string;
@@ -122,7 +123,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   } catch (e) {
     const denied = authError(e);
     if (denied) return denied;
-    console.error(`shipment ${id} ${body.action}:`, (e as Error).message);
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }
+
+export const GET = route('shipments', handleGET);
+export const POST = route('shipments', handlePOST);

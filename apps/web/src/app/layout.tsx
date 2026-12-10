@@ -9,13 +9,22 @@ import './globals.css';
 
 // Body: Atkinson Hyperlegible Next, drawn for people with low vision; every 1/l/I and 0/O is distinct, which matters for
 // seal numbers and temperatures. Headings: Barlow Semi Condensed, close to the stencils on shipping containers.
-const body = Atkinson_Hyperlegible_Next({ variable: '--font-body', subsets: ['latin'] });
+// adjustFontFallback off: Next has no size metrics for these newer fonts and warned on every build.
+const body = Atkinson_Hyperlegible_Next({
+  variable: '--font-body',
+  subsets: ['latin'],
+  adjustFontFallback: false,
+});
 const heading = Barlow_Semi_Condensed({
   variable: '--font-heading',
   subsets: ['latin'],
   weight: ['500', '600', '700'],
 });
-const code = Atkinson_Hyperlegible_Mono({ variable: '--font-code', subsets: ['latin'] });
+const code = Atkinson_Hyperlegible_Mono({
+  variable: '--font-code',
+  subsets: ['latin'],
+  adjustFontFallback: false,
+});
 
 export const metadata: Metadata = {
   title: 'Beluga · cold-chain proof',

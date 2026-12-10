@@ -1,9 +1,10 @@
 import { addTelemetry, checkGatewayKey, validPoint } from '@/lib/reefer';
+import { route } from '@/lib/route';
 
 // POST from a reefer telematics gateway (the carrier's platform, or a small bridge script that polls it).
 // Header x-beluga-key: BELUGA_REEFER_KEY. Body:
 // { container: "MSKU1234567", source: "carrier-telematics", points: [{ ts, supplyC, returnC, setpointC, alarms: ["HIGH TEMP"], lat, lon }] }
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!checkGatewayKey(req))
     return Response.json({ error: 'Unknown gateway key' }, { status: 401 });
   const body = (await req.json().catch(() => null)) as {
@@ -31,3 +32,5 @@ export async function POST(req: Request) {
       .slice(0, 40) || 'reefer';
   return Response.json(addTelemetry(body.container, source, points as never));
 }
+
+export const POST = route('integrations/reefer', handlePOST);
