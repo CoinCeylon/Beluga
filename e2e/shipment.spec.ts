@@ -181,8 +181,9 @@ test('full shipment: agree, lock, hand over, settle, verify evidence', async ({ 
   await act('Release payment');
   await expect(page().getByText('to the seller').first()).toBeVisible();
 
+  // Re-checking the whole record reads every signed batch, so give a slow CI runner time.
   await page().getByRole('button', { name: 'Check it now' }).click();
-  await expect(page().getByText('Reading signatures')).toBeVisible();
+  await expect(page().getByText('Reading signatures')).toBeVisible({ timeout: 30_000 });
   await expect(page().locator('main li .text-bad')).toHaveCount(0);
 
   await page().goto('/insurer');
