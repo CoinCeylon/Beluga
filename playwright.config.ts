@@ -20,7 +20,7 @@ export default defineConfig({
     {
       command: `pnpm --filter @beluga/web exec next dev -p ${PORT}`,
       url: `http://localhost:${PORT}/api/sim/control`,
-      env: { BELUGA_DATA: join(data, "web"), BELUGA_CHAIN_OFF: "1" },
+      env: { BELUGA_DATA: join(data, "web"), BELUGA_CHAIN_OFF: "1", BELUGA_OPERATOR_CODE: "OPER-ATOR1" },
       timeout: 120_000,
       reuseExistingServer: false,
     },

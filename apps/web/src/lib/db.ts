@@ -63,6 +63,15 @@ function open() {
     CREATE TABLE IF NOT EXISTS midnight_proofs (
       container TEXT PRIMARY KEY, json TEXT NOT NULL, received_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY, role TEXT NOT NULL, org TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS invites (
+      code TEXT PRIMARY KEY, role TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, account_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS control (
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );
@@ -71,6 +80,8 @@ function open() {
   for (const col of ["disputed_by TEXT", "dispute_reason TEXT", "disputed_at TEXT"]) {
     try { db.exec(`ALTER TABLE handovers ADD COLUMN ${col}`); } catch { /* already there */ }
   }
+  // Passkeys belong to an account now. Old role-only passkeys (from before accounts) can no longer sign anything.
+  try { db.exec("ALTER TABLE passkeys ADD COLUMN account_id TEXT"); } catch { /* already there */ }
   return db;
 }
 

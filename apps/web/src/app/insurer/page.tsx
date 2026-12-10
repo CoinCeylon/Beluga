@@ -1,5 +1,6 @@
 import { Nav } from "@/components/Nav";
 import { claimFile } from "@/lib/claims";
+import { requireAccountPage } from "@/lib/auth";
 import { proofStatus } from "@/lib/midnight";
 import { MidnightProofs } from "@/components/MidnightProofs";
 
@@ -15,6 +16,7 @@ function Tx({ tx }: { tx: string | null }) {
 }
 
 export default async function Insurer({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAccountPage("/insurer");
   const container = (await searchParams).c ?? "MSKU1234567";
   const f = claimFile(container);
   const bandColor = f.risk.band === "Good" ? "text-ok" : f.risk.band === "Reject" ? "text-bad" : "text-warn";

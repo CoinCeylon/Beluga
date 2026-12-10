@@ -20,7 +20,7 @@ const EVENT_ICON: Record<string, string> = {
   chain_break: "⛓️", gap: "🔌", bad_signature: "✖️", key_changed: "🔑", alert: "🔔",
 };
 
-export function Dashboard({ container }: { container: string }) {
+export function Dashboard({ container, operator = false }: { container: string; operator?: boolean }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [control, setControl] = useState<SimControl | null>(null);
 
@@ -132,7 +132,7 @@ export function Dashboard({ container }: { container: string }) {
       </section>
 
       <section className="grid lg:grid-cols-3 gap-5 [&>*]:min-w-0">
-        <div className="panel p-4 lg:col-span-2">
+        <div className={`panel p-4 ${operator ? "lg:col-span-2" : "lg:col-span-3"}`}>
           <h2 className="font-medium mb-3">Evidence log</h2>
           <ul className="divide-y divide-line max-h-80 overflow-auto">
             {snap?.events.length ? snap.events.map((e) => (
@@ -144,7 +144,7 @@ export function Dashboard({ container }: { container: string }) {
             )) : <li className="py-6 text-sm text-slate-500">No events yet. A clean voyage stays quiet.</li>}
           </ul>
         </div>
-        <SimPanel container={container} control={control} onChange={setControl} />
+        {operator && <SimPanel container={container} control={control} onChange={setControl} />}
       </section>
     </main>
   );

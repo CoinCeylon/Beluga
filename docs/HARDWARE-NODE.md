@@ -180,7 +180,7 @@ Other sensors work through a file: `HW_NODES="A:file:/run/temp.txt"`, where any 
 
 ## 7. Check it in the app
 
-Open the dashboard on the laptop (`http://localhost:3000`) or a phone on the same Wi-Fi (`http://<laptop-ip>:3000`).
+Open the dashboard on the laptop (`http://localhost:3000`) or, from a phone or another computer, on the tunnel address (`pnpm tunnel`): fingerprints only work on `localhost` or over HTTPS, so `http://<laptop-ip>:3000` can't sign you in. The app needs a sign-in: ask whoever runs it (the operator) for an invite code, open `/signin?code=…` and set up your fingerprint. The node software itself needs no account: readings are accepted because the node's key signs them.
 
 - **Trusted temperature** shows the real probe's value within a couple of seconds, and the node cards show A (and B, C if real) with "sig ✓ · chain ✓".
 - Hold the probe in your hand: within a few readings the temperature climbs, and once it passes −18 °C the dashboard shows an "Above −18 °C" alert and the evidence log records the excursion.
@@ -191,7 +191,7 @@ The dashboard's speed slider sets how many voyage minutes each reading stands fo
 
 ## 8. Run the tests and write down the results
 
-With the app and the Pi's node running, on the laptop:
+With the app and the Pi's node running, on the laptop, with `BELUGA_OPERATOR_TOKEN` set to the value in the app's `.env` (the tests change the demo, which only the operator may do):
 
 ```bash
 pnpm field-tests --hardware T9      # asks you to unplug one probe, checks the other two carry on

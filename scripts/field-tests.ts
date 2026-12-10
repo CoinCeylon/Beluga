@@ -5,6 +5,7 @@
 //   pnpm field-tests --hardware      real probes: asks you to warm or unplug a probe instead of using the sim's faults
 //
 // BELUGA_URL (default http://localhost:3000) and CONTAINER_ID (default MSKU1234567) pick the target.
+// BELUGA_OPERATOR_TOKEN must match the app's: the tests change the demo, which only the operator may do.
 // T1 (cold survival of the case) is physical only and was cut with the Peltier case, so it is not here.
 // The tests change the sim's scenario and faults and set them back to normal afterwards. Results go to docs/tests.md by hand.
 import { createInterface } from "node:readline/promises";
@@ -17,8 +18,14 @@ const hardware = args.includes("--hardware");
 const only = args.filter((a) => /^T\d$/i.test(a)).map((a) => a.toUpperCase());
 
 type Snap = { readings: { node: string; seq: number; ts: string; tilt: number }[]; trusted: { seq: number; status: string; agreeing: string }[]; alerts: { key: string; title: string }[]; events: { id: number; kind: string; node: string | null; detail: string }[] };
-const get = async <T>(path: string): Promise<T> => (await fetch(BASE + path, { cache: "no-store" })).json() as Promise<T>;
-const post = (path: string, body: unknown) => fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+// The app only lets the operator change the demo and read the data: scripts use BELUGA_OPERATOR_TOKEN (same value as the app's .env).
+const auth: Record<string, string> = process.env.BELUGA_OPERATOR_TOKEN ? { "x-beluga-token": process.env.BELUGA_OPERATOR_TOKEN } : {};
+const get = async <T>(path: string): Promise<T> => {
+  const res = await fetch(BASE + path, { cache: "no-store", headers: auth });
+  if (res.status === 401 || res.status === 403) throw new Error("the app refused: set BELUGA_OPERATOR_TOKEN to the value in the app's .env");
+  return res.json() as Promise<T>;
+};
+const post = (path: string, body: unknown) => fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify(body) });
 const snap = () => get<Snap>(`/api/containers/${C}`);
 const control = (patch: Record<string, unknown>) => post("/api/sim/control", { container: C, ...patch });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

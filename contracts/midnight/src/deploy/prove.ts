@@ -131,7 +131,7 @@ const proven = out.batches.filter((b) => b.txId).length;
 log(`${proven} of ${batches.length} batches proven; saved to ${outFile}`);
 
 if (postUrl) {
-  const res = await fetch(`${postUrl.replace(/\/$/, "")}/api/midnight`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(out) });
+  const res = await fetch(`${postUrl.replace(/\/$/, "")}/api/midnight`, { method: "POST", headers: { "content-type": "application/json", ...(process.env.BELUGA_OPERATOR_TOKEN ? { "x-beluga-token": process.env.BELUGA_OPERATOR_TOKEN } : {}) }, body: JSON.stringify(out) });
   log(`sent to the app: ${res.status} ${res.ok ? "" : await res.text()}`);
 }
 await stop();
