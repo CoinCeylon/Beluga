@@ -1,4 +1,5 @@
 'use client';
+import { useDialogs } from '@/components/Dialogs';
 import { useCallback, useEffect, useState } from 'react';
 
 type Acc = { id: string; role: string; org: string; created_at: string; devices: number };
@@ -22,6 +23,7 @@ export function Operator({ myId }: { myId: string }) {
   const [data, setData] = useState<{ accounts: Acc[]; invites: Inv[] } | null>(null);
   const [fresh, setFresh] = useState<{ code: string; role: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const dialogs = useDialogs();
   const load = useCallback(async () => {
     const r = await fetch('/api/operator');
     if (r.ok) setData(await r.json());
@@ -100,13 +102,14 @@ export function Operator({ myId }: { myId: string }) {
               </span>
               {a.id !== myId && a.role !== 'operator' && (
                 <button
-                  onClick={() => {
-                    if (
-                      confirm(
-                        `Remove access for ${a.org}? Their devices are signed out and must be invited again.`
-                      )
-                    )
-                      post({ action: 'revoke', accountId: a.id });
+                  onClick={async () => {
+                    const ok = await dialogs.confirm({
+                      title: `Remove access for ${a.org}?`,
+                      message: 'Their devices are signed out and they must be invited again.',
+                      confirmLabel: 'Remove access',
+                      danger: true,
+                    });
+                    if (ok) post({ action: 'revoke', accountId: a.id });
                   }}
                   className="rounded-lg border border-bad/50 px-2 py-1 text-xs text-bad"
                 >
