@@ -6,6 +6,17 @@ Beluga is a cold-chain evidence system for Sri Lankan seafood exported in reefer
 
 Built for UniHack 2026 (CoinCeylon). Testnet only.
 
+### What it adds to what reefers already do
+
+Reefer containers already log their temperature and raise alarms, and many send that data to the shipping line. Beluga is an improvement on top of that, not a replacement. Those systems warn the crew; they don't settle an argument between the seller, the buyer, the forwarder and the insurer, and they don't move money. Beluga adds:
+
+- **One record every company accepts.** Three sensors in the cargo sign and cross-check every reading, so no single party can change it afterwards, Beluga included.
+- **Signed handovers.** Each company confirms each handover with its own fingerprint on its own account.
+- **Payment that follows the agreed terms.** The buyer's payment is held in an escrow and released by the signed terms, from each company's own wallet if it links one.
+- **Privacy where it matters.** The buyer and insurer can check that the cargo stayed within the limit without seeing the full log.
+
+The reefer's own data and any USB logger file plug in as a second witness next to the sensors: see [docs/INTEGRATION.md](docs/INTEGRATION.md).
+
 Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6ggrdmce78ddfqm7smt6`
 
 ## Status
@@ -31,6 +42,10 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | Power-cut gap event in the evidence log | Working |
 | Printable claim report with a plain-language summary (`/insurer/report`) | Working |
 | Installable on a phone (web app manifest, home-screen icon) | Working |
+| An account per company: operator invites, fingerprint sign-in, each company sees and signs only its own steps | Working |
+| Pay and get paid from your own wallet (Lace, Eternl or any CIP-30 wallet); the wallet proves ownership and signs the lock and release | Working (lock and release built by the server, signed in the wallet; demo wallets remain the default) |
+| Reefer telematics feed (supply/return air, setpoint, alarms) and USB logger CSV as a second witness | Working (feed simulated; [docs/INTEGRATION.md](docs/INTEGRATION.md)) |
+| Plain-language screens, with hashes and transaction ids behind "Show proof details" | Working |
 | Node tests T2–T9 (`pnpm field-tests`) and shared test vectors ([docs/test-vectors.json](docs/test-vectors.json)) | 7 of 7 pass on simulated nodes ([docs/tests.md](docs/tests.md)) |
 
 ## Screenshots

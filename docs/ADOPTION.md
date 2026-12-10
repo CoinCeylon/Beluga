@@ -4,6 +4,8 @@
 
 Sri Lankan seafood exporters ship frozen tuna and prawns to the EU in reefer containers. When a buyer in Rotterdam says the fish arrived thawed, there is no evidence both sides trust. Reefer logs belong to the shipping line, data loggers can be moved or swapped, and the dispute ends in a discount, a rejected container or an insurance claim that takes months. The seller carries the risk and waits for payment.
 
+Reefers already have alarms and logs, and they work. What's missing is a record the other companies accept and a payment that follows it. Beluga is an improvement to that part of the process, built to sit on top of the reefer systems and loggers exporters already use ([INTEGRATION.md](INTEGRATION.md)).
+
 ## Who uses it and why
 
 | Party | What they get | Role |
