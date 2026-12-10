@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import 'server-only';
 import { chain, walletInfo } from './chainctx';
 import { db } from './db';
@@ -25,6 +26,61 @@ export async function walletNonce(accountId: string) {
   return nonce;
 }
 
+// ---- Signing in, or confirming a step, with a wallet (the second option beside a fingerprint) ----
+// The server hands out a one-time message; the wallet signs it (CIP-30 signData, CIP-8); the server checks the
+// signature against the address, and the address against the account that linked it.
+const gc = globalThis as unknown as {
+  __walletChallenges?: Map<string, { nonce: string; exp: number; accountId: string | null }>;
+};
+const challenges = (gc.__walletChallenges ??= new Map());
+
+export type WalletProof = {
+  id: string;
+  address: string;
+  signature: { signature: string; key: string };
+};
+
+export async function walletChallenge(accountId: string | null) {
+  const { signInNonce } = await chain();
+  const id = randomBytes(12).toString('base64url');
+  const nonce = signInNonce(accountId ? 'confirm a step' : 'sign in');
+  for (const [k, v] of challenges) if (v.exp < Date.now()) challenges.delete(k);
+  challenges.set(id, { nonce, exp: Date.now() + 5 * 60_000, accountId });
+  return { id, nonce };
+}
+
+/** Checks a signed challenge once; returns the wallet's address and payment key hash. */
+export async function verifyWalletProof(
+  p: Partial<WalletProof> | undefined,
+  accountId: string | null
+) {
+  const c = p?.id ? challenges.get(p.id) : undefined;
+  if (p?.id) challenges.delete(p.id);
+  if (!c || c.exp < Date.now() || c.accountId !== accountId)
+    throw new Error('That took too long. Try again');
+  if (!p?.address || !p.signature?.signature || !p.signature?.key)
+    throw new Error('Missing wallet signature');
+  const { verifyWalletLink } = await chain();
+  return verifyWalletLink(c.nonce, p.address, p.signature);
+}
+
+/** The account that linked this wallet, if any. */
+export function accountIdForWallet(pkh: string): string | null {
+  const r = db.prepare('SELECT id FROM accounts WHERE wallet_pkh=?').get(pkh) as Row | undefined;
+  return r ? String(r.id) : null;
+}
+
+/** Records a proven wallet on an account: it signs in and pays with it. */
+export function saveWallet(accountId: string, w: { address: string; pkh: string }) {
+  const taken = db
+    .prepare('SELECT id FROM accounts WHERE wallet_pkh=? AND id<>?')
+    .get(w.pkh, accountId);
+  if (taken) throw new Error('Another company already uses this wallet');
+  db.prepare(
+    'UPDATE accounts SET wallet_address=?, wallet_pkh=?, wallet_linked_at=? WHERE id=?'
+  ).run(w.address, w.pkh, new Date().toISOString(), accountId);
+}
+
 /** Save the company's own wallet once it has proved, by signing our one-time message, that it holds it. */
 export async function linkWallet(
   accountId: string,
@@ -36,17 +92,15 @@ export async function linkWallet(
   if (!n || n.exp < Date.now()) throw new Error('That took too long. Try again');
   const { verifyWalletLink } = await chain();
   const w = await verifyWalletLink(n.nonce, address, signature);
-  const taken = db
-    .prepare('SELECT id FROM accounts WHERE wallet_pkh=? AND id<>?')
-    .get(w.pkh, accountId);
-  if (taken) throw new Error('Another company already uses this wallet');
-  db.prepare(
-    'UPDATE accounts SET wallet_address=?, wallet_pkh=?, wallet_linked_at=? WHERE id=?'
-  ).run(w.address, w.pkh, new Date().toISOString(), accountId);
+  saveWallet(accountId, w);
   return w;
 }
 
 export function unlinkWallet(accountId: string) {
+  if (!db.prepare('SELECT 1 FROM passkeys WHERE account_id=?').get(accountId))
+    throw new Error(
+      'Your company signs in with this wallet only. Set up a fingerprint first, or it would be locked out'
+    );
   db.prepare(
     'UPDATE accounts SET wallet_address=NULL, wallet_pkh=NULL, wallet_linked_at=NULL WHERE id=?'
   ).run(accountId);

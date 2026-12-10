@@ -18,6 +18,13 @@ import {
   savePasskey,
   verifyPasskey,
 } from '@/lib/passkey';
+import {
+  accountIdForWallet,
+  saveWallet,
+  verifyWalletProof,
+  walletChallenge,
+  type WalletProof,
+} from '@/lib/wallets';
 import { randomBytes } from 'node:crypto';
 
 // Sign-up with an invite code, sign-in with a passkey, sign-out.
@@ -31,6 +38,7 @@ export async function POST(req: Request) {
     code?: string;
     nonce?: string;
     response?: never;
+    proof?: Partial<WalletProof>;
   };
   try {
     switch (body.step) {
@@ -89,6 +97,35 @@ export async function POST(req: Request) {
       case 'signin': {
         const id = await verifyPasskey(req, `signin:${body.nonce}`, body.response);
         return Response.json({ ok: true }, { headers: { 'set-cookie': startSession(req, id) } });
+      }
+      // Second option beside a fingerprint: a Cardano wallet (CIP-30) signs a one-time message.
+      case 'wallet-nonce':
+        return Response.json(await walletChallenge(null));
+      case 'wallet-signin': {
+        const w = await verifyWalletProof(body.proof, null);
+        const id = accountIdForWallet(w.pkh);
+        if (!id)
+          throw new Error(
+            'No Beluga account uses this wallet yet. Sign in with your fingerprint and link the wallet on the Shipment page, or set up with an invite code.'
+          );
+        return Response.json({ ok: true }, { headers: { 'set-cookie': startSession(req, id) } });
+      }
+      case 'wallet-enrol': {
+        const w = await verifyWalletProof(body.proof, null);
+        const a = accountForInvite(body.code ?? '');
+        const other = accountIdForWallet(w.pkh);
+        if (other && other !== a.id) throw new Error('Another company already uses this wallet');
+        useInvite(body.code!, a);
+        saveWallet(a.id, w);
+        return Response.json(
+          { ok: true, role: a.role },
+          { headers: { 'set-cookie': startSession(req, a.id) } }
+        );
+      }
+      case 'act-wallet-nonce': {
+        const a = accountFromRequest(req);
+        if (!a) return Response.json({ error: 'Sign in first' }, { status: 401 });
+        return Response.json(await walletChallenge(a.id));
       }
       case 'act-options': {
         const a = accountFromRequest(req);

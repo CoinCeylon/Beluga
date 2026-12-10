@@ -2,6 +2,7 @@ import { AuthError, authError, requireAccount } from '@/lib/auth';
 import { verifyPasskey } from '@/lib/passkey';
 import type { Role, StageId } from '@/lib/roles';
 import { validateTerms, type TermsInput } from '@/lib/terms';
+import { accountIdForWallet, verifyWalletProof, type WalletProof } from '@/lib/wallets';
 import {
   DEFAULT_BANDS,
   confirmHandover,
@@ -39,6 +40,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     sealNo?: string;
     terms?: Partial<TermsInput>;
     witnessSet?: string;
+    walletProof?: Partial<WalletProof>;
   };
   try {
     const account = requireAccount(req);
@@ -52,7 +54,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       await submitSigned(id, account.id, body.witnessSet);
       return Response.json(await shipment(id));
     }
-    if ((await verifyPasskey(req, `act:${account.id}`, body.assertion)) !== account.id)
+    if (body.walletProof) {
+      // Confirmed with the company's linked wallet instead of a fingerprint.
+      const w = await verifyWalletProof(body.walletProof, account.id);
+      if (accountIdForWallet(w.pkh) !== account.id)
+        throw new AuthError('That wallet is not linked to your company', 403);
+    } else if ((await verifyPasskey(req, `act:${account.id}`, body.assertion)) !== account.id)
       throw new AuthError('That fingerprint belongs to another account', 403);
     const role = account.role;
     let sign: string | { sign: string } = '';

@@ -62,3 +62,49 @@ export async function signInWallet(unsigned: string) {
   const api = await open();
   return api.signTx(unsigned, true);
 }
+
+async function auth(body: object) {
+  const r = await fetch('/api/auth', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error ?? 'Sign-in error');
+  return j;
+}
+
+/** The wallet signs a one-time message from the server: proof that whoever is here holds it. */
+async function prove(walletId: string | undefined, step: 'wallet-nonce' | 'act-wallet-nonce') {
+  const api = await open(walletId);
+  const address = await api.getChangeAddress();
+  const { id, nonce } = await auth({ step });
+  const signature = await api.signData(address, nonce);
+  return { id, address, signature };
+}
+
+const METHOD = 'beluga-auth';
+/** How this browser signed in, so each step is confirmed the same way (fingerprint or wallet). */
+export const signInMethod = () =>
+  typeof window !== 'undefined' && localStorage.getItem(METHOD) === 'wallet' ? 'wallet' : 'passkey';
+export const rememberMethod = (m: 'wallet' | 'passkey') => localStorage.setItem(METHOD, m);
+
+/** Sign in with a wallet the company already linked. */
+export async function walletSignIn(walletId: string) {
+  await auth({ step: 'wallet-signin', proof: await prove(walletId, 'wallet-nonce') });
+  rememberMethod('wallet');
+}
+
+/** Set up the invited account with a wallet instead of a fingerprint. It also becomes the payment wallet. */
+export async function walletEnrol(code: string, walletId: string): Promise<string> {
+  const j = await auth({
+    step: 'wallet-enrol',
+    code,
+    proof: await prove(walletId, 'wallet-nonce'),
+  });
+  rememberMethod('wallet');
+  return j.role;
+}
+
+/** Confirm one step with the linked wallet. */
+export const walletConfirm = () => prove(undefined, 'act-wallet-nonce');

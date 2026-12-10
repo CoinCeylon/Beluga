@@ -1,6 +1,6 @@
 'use client';
 import { signInWallet } from '@/lib/cardano';
-import { fingerprint } from '@/lib/fingerprint';
+import { confirmStep } from '@/lib/fingerprint';
 import type { ProofStatus } from '@/lib/midnight';
 import { PARTIES, type Role } from '@/lib/roles';
 import { useCallback, useEffect, useState } from 'react';
@@ -88,11 +88,11 @@ export function Shipment({
     setErr(null);
     setBusy(action + JSON.stringify(extra));
     try {
-      const assertion = await fingerprint();
+      const proof = await confirmStep();
       const res = await fetch(`/api/shipments/${container}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action, assertion, ...extra }),
+        body: JSON.stringify({ action, ...proof, ...extra }),
       });
       let j = await res.json();
       if (!res.ok) throw new Error(j.error);
@@ -136,7 +136,7 @@ export function Shipment({
           {role !== 'operator' && PARTIES[role].where ? `, ${PARTIES[role].where}` : ''}.
           {role === 'insurer' || role === 'operator'
             ? ' You can follow every step; only the three trading companies sign them.'
-            : ' You only see buttons for your own steps, and each one asks for your fingerprint.'}
+            : ' You only see buttons for your own steps, and each one asks for your fingerprint (or your wallet, if you signed in with it).'}
         </p>
         {!s?.chainEnabled && (
           <p className="text-xs text-warn">
@@ -473,7 +473,7 @@ function Btn({
       onClick={onClick}
       className={`rounded-lg bg-ice text-background font-medium disabled:opacity-50 ${small ? 'px-3 py-1 text-xs' : 'px-4 py-2.5 text-sm w-full sm:w-auto'}`}
     >
-      {busy ? 'Waiting for fingerprint…' : <>👆 {children}</>}
+      {busy ? 'Waiting for your confirmation…' : <>👆 {children}</>}
     </button>
   );
 }

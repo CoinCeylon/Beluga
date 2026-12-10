@@ -1,4 +1,5 @@
 'use client';
+import { availableWallets, walletEnrol, walletSignIn } from '@/lib/cardano';
 import { checkInvite, enrol, me, signIn } from '@/lib/fingerprint';
 import { useEffect, useState } from 'react';
 
@@ -23,6 +24,7 @@ export function SignIn({
   const [invite, setInvite] = useState<{ roleName: string; org: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [wallets, setWallets] = useState<{ id: string; name: string; icon: string }[]>([]);
 
   const go = async () => {
     const { account } = await me();
@@ -31,11 +33,14 @@ export function SignIn({
 
   // "me" also makes sure the operator setup code exists on a fresh install.
   useEffect(() => {
+    // Wallet extensions inject window.cardano shortly after the page loads.
+    const t = setTimeout(() => setWallets(availableWallets()), 400);
     me().catch(() => {});
     if (initialCode)
       checkInvite(initialCode)
         .then(setInvite)
         .catch((e) => setErr(e.message));
+    return () => clearTimeout(t);
   }, [initialCode]);
 
   const run = (f: () => Promise<unknown>) => async () => {
@@ -49,7 +54,9 @@ export function SignIn({
       setErr(
         /NotAllowed|cancel|timed out/i.test(m)
           ? 'The fingerprint request was cancelled. Try again.'
-          : m
+          : /declin|reject|refused|user/i.test(m) && m.length < 80
+            ? 'The wallet request was cancelled. Try again.'
+            : m
       );
     } finally {
       setBusy(false);
@@ -75,7 +82,8 @@ export function SignIn({
       <section className="panel p-5 space-y-3">
         <h2>I already have an account</h2>
         <p className="text-sm text-slate-400">
-          Use the fingerprint, face or PIN you set up on this phone or computer.
+          Use the fingerprint, face or PIN you set up on this phone or computer, or the Cardano
+          wallet your company linked.
         </p>
         <button
           disabled={busy}
@@ -84,6 +92,12 @@ export function SignIn({
         >
           Sign in with fingerprint
         </button>
+        <WalletButtons
+          wallets={wallets}
+          busy={busy}
+          verb="Sign in with"
+          onPick={(id) => run(() => walletSignIn(id))()}
+        />
       </section>
 
       <section className="panel p-5 space-y-3">
@@ -130,6 +144,13 @@ export function SignIn({
             >
               Set up my fingerprint
             </button>
+            <WalletButtons
+              wallets={wallets}
+              busy={busy}
+              verb="Or set up with"
+              onPick={(id) => run(() => walletEnrol(code, id))()}
+              note="The wallet then also pays and gets paid for your company."
+            />
           </div>
         )}
       </section>
@@ -139,5 +160,47 @@ export function SignIn({
         </p>
       )}
     </main>
+  );
+}
+
+/** The second option beside a fingerprint: any Cardano wallet extension in this browser (Lace, Eternl, ...). */
+function WalletButtons({
+  wallets,
+  busy,
+  verb,
+  onPick,
+  note,
+}: {
+  wallets: { id: string; name: string; icon: string }[];
+  busy: boolean;
+  verb: string;
+  onPick: (id: string) => void;
+  note?: string;
+}) {
+  if (!wallets.length)
+    return (
+      <p className="text-xs text-slate-400">
+        Or use a Cardano wallet: install Lace or Eternl in this browser, switch it to Preprod, and
+        reload.
+      </p>
+    );
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-2">
+        {wallets.map((w) => (
+          <button
+            key={w.id}
+            disabled={busy}
+            onClick={() => onPick(w.id)}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm hover:border-ice disabled:opacity-50"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {w.icon && <img src={w.icon} alt="" className="h-5 w-5" />}
+            {verb} {w.name}
+          </button>
+        ))}
+      </div>
+      {note && <p className="text-xs text-slate-400">{note}</p>}
+    </div>
   );
 }
