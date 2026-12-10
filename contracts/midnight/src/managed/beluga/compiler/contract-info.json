@@ -26,16 +26,14 @@
       ],
       "result-type": {
         "type-name": "Tuple",
-        "types": [
-        ]
+        "types": []
       }
     }
   ],
   "witnesses": [
     {
       "name": "batchReadings",
-      "arguments": [
-      ],
+      "arguments": [],
       "result type": {
         "type-name": "Vector",
         "length": 12,
@@ -47,16 +45,14 @@
     },
     {
       "name": "batchSalt",
-      "arguments": [
-      ],
+      "arguments": [],
       "result type": {
         "type-name": "Bytes",
         "length": 32
       }
     }
   ],
-  "contracts": [
-  ],
+  "contracts": [],
   "ledger": [
     {
       "name": "compliantBatches",

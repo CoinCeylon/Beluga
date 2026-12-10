@@ -1,14 +1,14 @@
-import { canonicalBytes } from "./canonical.ts";
-import { blake2b256Hex, signHex, verifyHex } from "./crypto.ts";
+import { canonicalBytes } from './canonical.ts';
+import { blake2b256Hex, signHex, verifyHex } from './crypto.ts';
 
-export type NodeId = "A" | "B" | "C";
-export const NODE_IDS: NodeId[] = ["A", "B", "C"];
+export type NodeId = 'A' | 'B' | 'C';
+export const NODE_IDS: NodeId[] = ['A', 'B', 'C'];
 
 /** Where each node sits in the reefer. Temperature differs by 4–7 °C across a loaded container, worst at the door. */
 export const NODE_POSITIONS: Record<NodeId, string> = {
-  A: "front, near the reefer unit",
-  B: "middle of the load",
-  C: "door end, warmest spot",
+  A: 'front, near the reefer unit',
+  B: 'middle of the load',
+  C: 'door end, warmest spot',
 };
 
 /** One signed sensor reading, as a node sends it. Matches the interface contract in guide 11. */
@@ -30,7 +30,7 @@ export interface Reading {
   sig: string; // ed25519 hex over canonical JSON without sig
 }
 
-export type UnsignedReading = Omit<Reading, "sig">;
+export type UnsignedReading = Omit<Reading, 'sig'>;
 
 export function readingBody(r: Reading | UnsignedReading): UnsignedReading {
   const { sig: _sig, ...body } = r as Reading;
@@ -60,12 +60,17 @@ export interface Attestation {
   sig: string; // ed25519 by `by` over canonical {container,node,seq,hash}
 }
 
-export function attestBody(a: Omit<Attestation, "sig" | "by">) {
+export function attestBody(a: Omit<Attestation, 'sig' | 'by'>) {
   return { container: a.container, node: a.node, seq: a.seq, hash: a.hash };
 }
 
 export function signAttestation(by: NodeId, r: Reading, secretHex: string): Attestation {
-  const body = attestBody({ container: r.container, node: r.node, seq: r.seq, hash: readingHash(r) });
+  const body = attestBody({
+    container: r.container,
+    node: r.node,
+    seq: r.seq,
+    hash: readingHash(r),
+  });
   return { ...body, by, sig: signHex(canonicalBytes(body), secretHex) };
 }
 

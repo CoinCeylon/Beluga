@@ -1,5 +1,5 @@
-import { agree } from "./consensus.ts";
-import type { NodeId } from "./reading.ts";
+import { agree } from './consensus.ts';
+import type { NodeId } from './reading.ts';
 
 /** Readings per Midnight proof: the circuit takes a fixed Vector<12, Uint<16>>. */
 export const PROOF_BATCH = 12;
@@ -16,7 +16,12 @@ export interface ProofBatch {
   provable: boolean; // every value at or below the limit
 }
 
-export interface BatchInput { node: NodeId; seq: number; ts: string; t_air_c: number }
+export interface BatchInput {
+  node: NodeId;
+  seq: number;
+  ts: string;
+  t_air_c: number;
+}
 
 /**
  * Splits the trusted (2-of-3) series of a voyage into the fixed-size batches the
@@ -24,14 +29,20 @@ export interface BatchInput { node: NodeId; seq: number; ts: string; t_air_c: nu
  * batch is padded with its own warmest value, so padding can never hide a warm
  * reading.
  */
-export function proofBatches(rows: BatchInput[], limitC: number, size = PROOF_BATCH): { batches: ProofBatch[]; skipped: number } {
+export function proofBatches(
+  rows: BatchInput[],
+  limitC: number,
+  size = PROOF_BATCH
+): { batches: ProofBatch[]; skipped: number } {
   const bySeq = new Map<number, BatchInput[]>();
   for (const r of rows) {
     if (!bySeq.has(r.seq)) bySeq.set(r.seq, []);
     bySeq.get(r.seq)!.push(r);
   }
-  const points = [...bySeq.entries()].sort((a, b) => a[0] - b[0]).map(([seq, rs]) => ({ seq, p: agree(rs[0].ts, rs) }));
-  const trusted = points.filter((x) => x.p.status === "trusted" && x.p.value !== null);
+  const points = [...bySeq.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([seq, rs]) => ({ seq, p: agree(rs[0].ts, rs) }));
+  const trusted = points.filter((x) => x.p.status === 'trusted' && x.p.value !== null);
   const batches: ProofBatch[] = [];
   for (let i = 0; i < trusted.length; i += size) {
     const chunk = trusted.slice(i, i + size);
@@ -55,12 +66,12 @@ export function proofBatches(rows: BatchInput[], limitC: number, size = PROOF_BA
 
 /** What a proof run produced, as the CLI writes it and the app shows it. */
 export interface MidnightProofRun {
-  format: "beluga-midnight-proofs/1";
+  format: 'beluga-midnight-proofs/1';
   network: string;
   contractAddress: string;
   container: string;
   limitC: number;
   at: string;
   skipped: number;
-  batches: (Omit<ProofBatch, "values"> & { txId: string | null; error?: string })[];
+  batches: (Omit<ProofBatch, 'values'> & { txId: string | null; error?: string })[];
 }

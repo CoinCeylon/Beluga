@@ -10,7 +10,10 @@ export interface RiskConfig {
 }
 
 /** One agreed payout band, as written into the escrow datum: up to maxDegreeMinutes pays sellerPct. */
-export interface PayoutBand { maxDegreeMinutes: number; sellerPct: number }
+export interface PayoutBand {
+  maxDegreeMinutes: number;
+  sellerPct: number;
+}
 
 /**
  * Risk bands that follow the agreement's payout bands, so the dashboard, the
@@ -23,7 +26,7 @@ export function riskConfigFromBands(bands: PayoutBand[], limitC = -18): RiskConf
   return {
     limitC,
     bands: { watch: b0.maxDegreeMinutes, atRisk: b1.maxDegreeMinutes, reject: b2.maxDegreeMinutes },
-    payout: { Good: b0.sellerPct, Watch: b1.sellerPct, "At risk": b2.sellerPct, Reject: 0 },
+    payout: { Good: b0.sellerPct, Watch: b1.sellerPct, 'At risk': b2.sellerPct, Reject: 0 },
   };
 }
 
@@ -32,7 +35,7 @@ export const FROZEN_SEAFOOD: RiskConfig = {
   bands: { watch: 30, atRisk: 180, reject: 600 },
 };
 
-export type RiskBand = "Good" | "Watch" | "At risk" | "Reject";
+export type RiskBand = 'Good' | 'Watch' | 'At risk' | 'Reject';
 
 export interface RiskResult {
   degreeMinutes: number;
@@ -43,10 +46,18 @@ export interface RiskResult {
   payoutPct: number;
 }
 
-export const PAYOUT_BY_BAND: Record<RiskBand, number> = { Good: 100, Watch: 95, "At risk": 70, Reject: 0 };
+export const PAYOUT_BY_BAND: Record<RiskBand, number> = {
+  Good: 100,
+  Watch: 95,
+  'At risk': 70,
+  Reject: 0,
+};
 
 /** points must be sorted by time; values are trusted temperatures (null = gap). */
-export function scoreRisk(points: { ts: string; value: number | null }[], cfg: RiskConfig = FROZEN_SEAFOOD): RiskResult {
+export function scoreRisk(
+  points: { ts: string; value: number | null }[],
+  cfg: RiskConfig = FROZEN_SEAFOOD
+): RiskResult {
   let dm = 0;
   let above = 0;
   let maxC: number | null = null;
@@ -64,6 +75,13 @@ export function scoreRisk(points: { ts: string; value: number | null }[], cfg: R
   const { watch, atRisk, reject } = cfg.bands;
   // Same boundaries as the escrow: a band covers degree-minutes up to and including its limit.
   const d = Math.round(dm * 10) / 10;
-  const band: RiskBand = d > reject ? "Reject" : d > atRisk ? "At risk" : d > watch ? "Watch" : "Good";
-  return { degreeMinutes: d, minutesAbove: Math.round(above), maxC, band, payoutPct: (cfg.payout ?? PAYOUT_BY_BAND)[band] };
+  const band: RiskBand =
+    d > reject ? 'Reject' : d > atRisk ? 'At risk' : d > watch ? 'Watch' : 'Good';
+  return {
+    degreeMinutes: d,
+    minutesAbove: Math.round(above),
+    maxC,
+    band,
+    payoutPct: (cfg.payout ?? PAYOUT_BY_BAND)[band],
+  };
 }

@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
   /* Harbour at night: deep sea ink, glacier blue for the cold, hi-vis orange (life-ring, safety vest) for risk. */
@@ -24,7 +24,9 @@
 }
 
 /* Slightly larger than the browser default: people read this on a phone at the quayside. */
-html { font-size: 17px; }
+html {
+  font-size: 17px;
+}
 
 body {
   background: var(--background);
@@ -32,12 +34,19 @@ body {
   font-family: var(--font-body), system-ui, sans-serif;
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   font-family: var(--font-heading), var(--font-body), sans-serif;
   letter-spacing: 0.005em;
 }
-h1 { font-weight: 600; }
-h2 { font-weight: 600; font-size: 1.15rem; }
+h1 {
+  font-weight: 600;
+}
+h2 {
+  font-weight: 600;
+  font-size: 1.15rem;
+}
 
 .panel {
   background: color-mix(in oklab, var(--color-panel) 85%, transparent);
@@ -54,13 +63,28 @@ h2 { font-weight: 600; font-size: 1.15rem; }
 }
 
 /* Proof details (hashes, transaction ids, signatures) are hidden until someone asks for them. */
-.proof { display: none !important; }
-html[data-proof="on"] .proof { display: revert !important; }
-html[data-proof="on"] .plain-only { display: none !important; }
+.proof {
+  display: none !important;
+}
+html[data-proof='on'] .proof {
+  display: revert !important;
+}
+html[data-proof='on'] .plain-only {
+  display: none !important;
+}
 
-:focus-visible { outline: 2px solid var(--color-ice); outline-offset: 2px; }
+:focus-visible {
+  outline: 2px solid var(--color-ice);
+  outline-offset: 2px;
+}
 
 @media print {
-  @page { size: A4; margin: 14mm; }
-  body { background: white; color: black; }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: white;
+    color: black;
+  }
 }

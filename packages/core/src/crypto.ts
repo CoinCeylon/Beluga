@@ -1,13 +1,13 @@
-import * as ed from "@noble/ed25519";
-import { sha512 } from "@noble/hashes/sha2.js";
-import { blake2b } from "@noble/hashes/blake2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import * as ed from '@noble/ed25519';
+import { blake2b } from '@noble/hashes/blake2.js';
+import { sha512 } from '@noble/hashes/sha2.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
 ed.hashes.sha512 = sha512;
 
 export { bytesToHex, hexToBytes };
 
-export const GENESIS_PREV = "0".repeat(64);
+export const GENESIS_PREV = '0'.repeat(64);
 
 export function blake2b256Hex(data: Uint8Array): string {
   return bytesToHex(blake2b(data, { dkLen: 32 }));

@@ -1,16 +1,16 @@
-import "server-only";
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import 'server-only';
 
-const DIR = process.env.BELUGA_DATA ?? join(process.cwd(), "data");
+const DIR = process.env.BELUGA_DATA ?? join(process.cwd(), 'data');
 mkdirSync(DIR, { recursive: true });
 
 const g = globalThis as unknown as { __belugaDb?: DatabaseSync };
 
 function open() {
   // timeout: wait for a lock instead of failing. `next build` opens the database from several workers at once.
-  const db = new DatabaseSync(join(DIR, "beluga.db"), { timeout: 10_000 });
+  const db = new DatabaseSync(join(DIR, 'beluga.db'), { timeout: 10_000 });
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS nodes (
@@ -82,14 +82,26 @@ function open() {
     );
   `);
   // Columns added after the first release; ALTER fails harmlessly when they already exist.
-  for (const col of ["disputed_by TEXT", "dispute_reason TEXT", "disputed_at TEXT"]) {
-    try { db.exec(`ALTER TABLE handovers ADD COLUMN ${col}`); } catch { /* already there */ }
+  for (const col of ['disputed_by TEXT', 'dispute_reason TEXT', 'disputed_at TEXT']) {
+    try {
+      db.exec(`ALTER TABLE handovers ADD COLUMN ${col}`);
+    } catch {
+      /* already there */
+    }
   }
   // Passkeys belong to an account now. Old role-only passkeys (from before accounts) can no longer sign anything.
-  try { db.exec("ALTER TABLE passkeys ADD COLUMN account_id TEXT"); } catch { /* already there */ }
+  try {
+    db.exec('ALTER TABLE passkeys ADD COLUMN account_id TEXT');
+  } catch {
+    /* already there */
+  }
   // A company can pay and be paid from its own Cardano wallet instead of the demo wallet Beluga holds.
-  for (const col of ["wallet_address TEXT", "wallet_pkh TEXT", "wallet_linked_at TEXT"]) {
-    try { db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`); } catch { /* already there */ }
+  for (const col of ['wallet_address TEXT', 'wallet_pkh TEXT', 'wallet_linked_at TEXT']) {
+    try {
+      db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`);
+    } catch {
+      /* already there */
+    }
   }
   return db;
 }
@@ -97,13 +109,13 @@ function open() {
 export const db: DatabaseSync = g.__belugaDb ?? (g.__belugaDb = open());
 
 export function tx<T>(fn: () => T): T {
-  db.exec("BEGIN");
+  db.exec('BEGIN');
   try {
     const out = fn();
-    db.exec("COMMIT");
+    db.exec('COMMIT');
     return out;
   } catch (e) {
-    db.exec("ROLLBACK");
+    db.exec('ROLLBACK');
     throw e;
   }
 }

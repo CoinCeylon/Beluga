@@ -1,41 +1,80 @@
-"use client";
-import { useCallback, useEffect, useState } from "react";
-import EvidencePanel from "./EvidencePanel";
-import { MidnightProofs } from "./MidnightProofs";
-import type { ProofStatus } from "@/lib/midnight";
-import { TermsForm } from "./TermsForm";
-import { fingerprint } from "@/lib/fingerprint";
-import { signInWallet } from "@/lib/cardano";
-import { WalletCard } from "./WalletCard";
-import { LoggerUpload } from "./LoggerUpload";
-import { PARTIES, type Role } from "@/lib/roles";
+'use client';
+import { signInWallet } from '@/lib/cardano';
+import { fingerprint } from '@/lib/fingerprint';
+import type { ProofStatus } from '@/lib/midnight';
+import { PARTIES, type Role } from '@/lib/roles';
+import { useCallback, useEffect, useState } from 'react';
+import EvidencePanel from './EvidencePanel';
+import { LoggerUpload } from './LoggerUpload';
+import { MidnightProofs } from './MidnightProofs';
+import { TermsForm } from './TermsForm';
+import { WalletCard } from './WalletCard';
 
-const TX = "https://preprod.cardanoscan.io/transaction/";
+const TX = 'https://preprod.cardanoscan.io/transaction/';
 
 type Ship = {
   chainEnabled: boolean;
   wallets: Record<string, { address: string; pkh: string; own: boolean } | null> | null;
   agreement: null | {
-    terms: { product: string; route: string; limitC: number; bands: { maxDegreeMinutes: number; sellerPct: number }[]; deadline: number; nodeKeys: string[]; ownWallet?: Record<"buyer" | "seller" | "forwarder", boolean> };
-    amount_lovelace: number; seller_at: string | null; forwarder_at: string | null; buyer_at: string | null;
-    lock_tx: string | null; settle_tx: string | null; settle: null | { pct: number; seller_ada: number; buyer_ada: number; nodes: string };
+    terms: {
+      product: string;
+      route: string;
+      limitC: number;
+      bands: { maxDegreeMinutes: number; sellerPct: number }[];
+      deadline: number;
+      nodeKeys: string[];
+      ownWallet?: Record<'buyer' | 'seller' | 'forwarder', boolean>;
+    };
+    amount_lovelace: number;
+    seller_at: string | null;
+    forwarder_at: string | null;
+    buyer_at: string | null;
+    lock_tx: string | null;
+    settle_tx: string | null;
+    settle: null | { pct: number; seller_ada: number; buyer_ada: number; nodes: string };
   };
-  handovers: { id: string; label: string; from: Role; to: Role; report: null | Record<string, unknown>; report_hash: string | null; from_at: string | null; to_at: string | null; anchor_tx: string | null;
-    disputed_by: Role | null; dispute_reason: string | null; disputed_at: string | null }[];
-  summary: null | { degreeMinutes: number; maxTempCenti: number; count: number; readingsRoot: string; sigs: { node: string }[] };
+  handovers: {
+    id: string;
+    label: string;
+    from: Role;
+    to: Role;
+    report: null | Record<string, unknown>;
+    report_hash: string | null;
+    from_at: string | null;
+    to_at: string | null;
+    anchor_tx: string | null;
+    disputed_by: Role | null;
+    dispute_reason: string | null;
+    disputed_at: string | null;
+  }[];
+  summary: null | {
+    degreeMinutes: number;
+    maxTempCenti: number;
+    count: number;
+    readingsRoot: string;
+    sigs: { node: string }[];
+  };
   midnight: ProofStatus | null;
 };
 
-export function Shipment({ container, role, org }: { container: string; role: Role | "operator"; org: string }) {
+export function Shipment({
+  container,
+  role,
+  org,
+}: {
+  container: string;
+  role: Role | 'operator';
+  org: string;
+}) {
   const [s, setS] = useState<Ship | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [refusing, setRefusing] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [seal, setSeal] = useState("");
+  const [reason, setReason] = useState('');
+  const [seal, setSeal] = useState('');
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/shipments/${container}`, { cache: "no-store" });
+    const r = await fetch(`/api/shipments/${container}`, { cache: 'no-store' });
     if (r.ok) setS(await r.json());
   }, [container]);
 
@@ -45,25 +84,26 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
     return () => clearInterval(id);
   }, [load]);
 
-
   async function act(action: string, extra: object = {}) {
     setErr(null);
     setBusy(action + JSON.stringify(extra));
     try {
       const assertion = await fingerprint();
       const res = await fetch(`/api/shipments/${container}`, {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, assertion, ...extra }),
       });
       let j = await res.json();
       if (!res.ok) throw new Error(j.error);
       if (j.sign) {
         // The buyer pays from their own wallet: it shows them the transaction and signs it.
-        setBusy(action + "-wallet");
+        setBusy(action + '-wallet');
         const witnessSet = await signInWallet(j.sign);
         const r2 = await fetch(`/api/shipments/${container}`, {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "submit-signed", witnessSet }),
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'submit-signed', witnessSet }),
         });
         j = await r2.json();
         if (!r2.ok) throw new Error(j.error);
@@ -77,55 +117,125 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
   }
 
   const a = s?.agreement;
-  const canSign = a && ((role === "forwarder" && !a.forwarder_at) || (role === "buyer" && !a.buyer_at));
+  const canSign =
+    a && ((role === 'forwarder' && !a.forwarder_at) || (role === 'buyer' && !a.buyer_at));
   const allSigned = a && a.seller_at && a.forwarder_at && a.buyer_at;
-  const delivered = s?.handovers.find((h) => h.id === "delivered");
-  const sealNo = s?.handovers.find((h) => h.id === "sealed")?.report?.seal_no as string | undefined;
+  const delivered = s?.handovers.find((h) => h.id === 'delivered');
+  const sealNo = s?.handovers.find((h) => h.id === 'sealed')?.report?.seal_no as string | undefined;
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
       <header className="space-y-3">
         <div>
-          <h1 className="text-3xl">Shipment <span className="text-ice">{container}</span></h1>
+          <h1 className="text-3xl">
+            Shipment <span className="text-ice">{container}</span>
+          </h1>
         </div>
-        <p className="text-xs text-slate-400">Signed in as <b className="text-slate-200">{org}</b>{role !== "operator" && PARTIES[role].where ? `, ${PARTIES[role].where}` : ""}.
-          {role === "insurer" || role === "operator" ? " You can follow every step; only the three trading companies sign them." : " You only see buttons for your own steps, and each one asks for your fingerprint."}</p>
-        {!s?.chainEnabled && <p className="text-xs text-warn">Test mode: payments and records are not sent to the blockchain. <span className="proof">Add the demo wallet lines to .env to use Cardano Preprod.</span></p>}
+        <p className="text-xs text-slate-400">
+          Signed in as <b className="text-slate-200">{org}</b>
+          {role !== 'operator' && PARTIES[role].where ? `, ${PARTIES[role].where}` : ''}.
+          {role === 'insurer' || role === 'operator'
+            ? ' You can follow every step; only the three trading companies sign them.'
+            : ' You only see buttons for your own steps, and each one asks for your fingerprint.'}
+        </p>
+        {!s?.chainEnabled && (
+          <p className="text-xs text-warn">
+            Test mode: payments and records are not sent to the blockchain.{' '}
+            <span className="proof">Add the demo wallet lines to .env to use Cardano Preprod.</span>
+          </p>
+        )}
         {err && <p className="text-sm text-bad">{err}</p>}
-        {busy?.endsWith("-wallet") && <p role="status" className="text-sm text-ice">Check your wallet: it is asking you to approve the payment.</p>}
+        {busy?.endsWith('-wallet') && (
+          <p role="status" className="text-sm text-ice">
+            Check your wallet: it is asking you to approve the payment.
+          </p>
+        )}
       </header>
 
-      {(role === "seller" || role === "buyer" || role === "forwarder") && <WalletCard locked={!!a} />}
+      {(role === 'seller' || role === 'buyer' || role === 'forwarder') && (
+        <WalletCard locked={!!a} />
+      )}
 
       <Card n={1} title="Agree the terms" done={!!allSigned}>
         {!a ? (
-          role === "seller" ? (
-            <TermsForm busy={!!busy?.startsWith("create")} onSubmit={(terms) => act("create", { terms })} />
-          ) : <p className="text-sm text-slate-400">Waiting for the seller to propose terms.</p>
+          role === 'seller' ? (
+            <TermsForm
+              busy={!!busy?.startsWith('create')}
+              onSubmit={(terms) => act('create', { terms })}
+            />
+          ) : (
+            <p className="text-sm text-slate-400">Waiting for the seller to propose terms.</p>
+          )
         ) : (
           <div className="space-y-3 text-sm">
-            <p>{a.terms.product}, {a.terms.route}.</p>
-            <p className="text-slate-400">Keep at or below {a.terms.limitC} °C. What the seller gets depends on how long and how far the cargo was too warm:</p>
+            <p>
+              {a.terms.product}, {a.terms.route}.
+            </p>
+            <p className="text-slate-400">
+              Keep at or below {a.terms.limitC} °C. What the seller gets depends on how long and how
+              far the cargo was too warm:
+            </p>
             <div className="grid grid-cols-4 gap-2 text-center">
-              {a.terms.bands.map((b, i) => (<div key={b.maxDegreeMinutes} className="rounded-lg border border-line p-2"><div className="num text-ice text-lg">{b.sellerPct}%</div><div className="text-xs text-slate-400">{i === 0 ? "never too warm" : `up to ${feelShort(b.maxDegreeMinutes)}`}</div><div className="proof text-[11px] text-slate-500">≤ {b.maxDegreeMinutes} degree-min</div></div>))}
-              <div className="rounded-lg border border-line p-2"><div className="num text-bad text-lg">0%</div><div className="text-xs text-slate-400">worse</div></div>
+              {a.terms.bands.map((b, i) => (
+                <div key={b.maxDegreeMinutes} className="rounded-lg border border-line p-2">
+                  <div className="num text-ice text-lg">{b.sellerPct}%</div>
+                  <div className="text-xs text-slate-400">
+                    {i === 0 ? 'never too warm' : `up to ${feelShort(b.maxDegreeMinutes)}`}
+                  </div>
+                  <div className="proof text-[11px] text-slate-500">
+                    ≤ {b.maxDegreeMinutes} degree-min
+                  </div>
+                </div>
+              ))}
+              <div className="rounded-lg border border-line p-2">
+                <div className="num text-bad text-lg">0%</div>
+                <div className="text-xs text-slate-400">worse</div>
+              </div>
             </div>
             <ul className="text-xs space-y-1">
-              {(["seller", "forwarder", "buyer"] as const).map((r) => (<li key={r}>{a[`${r}_at`] ? "✅ Signed:" : "⏳ Waiting for"} {PARTIES[r].org}
-                {a.terms.ownWallet && <span className="text-slate-500"> ({a.terms.ownWallet[r] ? "own wallet" : "Beluga demo wallet"})</span>}</li>))}
+              {(['seller', 'forwarder', 'buyer'] as const).map((r) => (
+                <li key={r}>
+                  {a[`${r}_at`] ? '✅ Signed:' : '⏳ Waiting for'} {PARTIES[r].org}
+                  {a.terms.ownWallet && (
+                    <span className="text-slate-500">
+                      {' '}
+                      ({a.terms.ownWallet[r] ? 'own wallet' : 'Beluga demo wallet'})
+                    </span>
+                  )}
+                </li>
+              ))}
             </ul>
-            <p className="proof text-[11px] text-slate-500 hash">Sensor keys written into the terms: {a.terms.nodeKeys.map((k, i) => `${"ABC"[i]} ${k.slice(0, 8)}`).join(" · ")}</p>
-            {canSign && <Btn busy={busy?.startsWith("sign")} onClick={() => act("sign")}>Sign terms</Btn>}
+            <p className="proof text-[11px] text-slate-500 hash">
+              Sensor keys written into the terms:{' '}
+              {a.terms.nodeKeys.map((k, i) => `${'ABC'[i]} ${k.slice(0, 8)}`).join(' · ')}
+            </p>
+            {canSign && (
+              <Btn busy={busy?.startsWith('sign')} onClick={() => act('sign')}>
+                Sign terms
+              </Btn>
+            )}
           </div>
         )}
       </Card>
 
       <Card n={2} title="Payment held until delivery" done={!!a?.lock_tx}>
         {a?.lock_tx ? (
-          <p className="text-sm">{(a.amount_lovelace / 1e6).toFixed(0)} test ADA is locked. Nobody can take it out, not even Beluga: it is paid out automatically by the agreed terms, or returned to the buyer if the voyage never closes. <TxLink tx={a.lock_tx} /></p>
-        ) : allSigned && role === "buyer" ? (
-          <Btn busy={busy?.startsWith("lock")} onClick={() => act("lock")}>Lock {(a!.amount_lovelace / 1e6).toFixed(0)} test ADA until delivery</Btn>
-        ) : <p className="text-sm text-slate-400">{allSigned ? "Waiting for the buyer to lock the payment." : "Opens once all three companies have signed."}</p>}
+          <p className="text-sm">
+            {(a.amount_lovelace / 1e6).toFixed(0)} test ADA is locked. Nobody can take it out, not
+            even Beluga: it is paid out automatically by the agreed terms, or returned to the buyer
+            if the voyage never closes. <TxLink tx={a.lock_tx} />
+          </p>
+        ) : allSigned && role === 'buyer' ? (
+          <Btn busy={busy?.startsWith('lock')} onClick={() => act('lock')}>
+            Lock {(a!.amount_lovelace / 1e6).toFixed(0)} test ADA until delivery
+          </Btn>
+        ) : (
+          <p className="text-sm text-slate-400">
+            {allSigned
+              ? 'Waiting for the buyer to lock the payment.'
+              : 'Opens once all three companies have signed.'}
+          </p>
+        )}
       </Card>
 
       <Card n={3} title="Handovers" done={!!delivered?.anchor_tx && !delivered?.disputed_at}>
@@ -134,39 +244,126 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
             const mine = role === h.from || role === h.to;
             const myDone = (role === h.from && h.from_at) || (role === h.to && h.to_at);
             const otherDone = role === h.from ? !!h.to_at : !!h.from_at;
-            const prevClosed = i === 0 || !!((all[i - 1].from_at && all[i - 1].to_at) || all[i - 1].disputed_at); // custody goes in order
+            const prevClosed =
+              i === 0 || !!((all[i - 1].from_at && all[i - 1].to_at) || all[i - 1].disputed_at); // custody goes in order
             const open = mine && !myDone && !h.disputed_at && prevClosed && !!a?.lock_tx;
             return (
-              <li key={h.id} className={`rounded-lg border p-3 text-sm space-y-1 ${h.disputed_at ? "border-warn/60" : "border-line"}`}>
+              <li
+                key={h.id}
+                className={`rounded-lg border p-3 text-sm space-y-1 ${h.disputed_at ? 'border-warn/60' : 'border-line'}`}
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <span>{h.disputed_at ? "⚠️" : h.anchor_tx ? "✅" : h.from_at || h.to_at ? "🟡" : "⚪"} {h.label}</span>
+                  <span>
+                    {h.disputed_at ? '⚠️' : h.anchor_tx ? '✅' : h.from_at || h.to_at ? '🟡' : '⚪'}{' '}
+                    {h.label}
+                  </span>
                   {open && (
                     <span className="flex gap-2">
-                      {otherDone && h.from !== h.to && <button className="rounded-lg border border-warn/60 px-3 py-1 text-xs text-warn" onClick={() => { setRefusing(refusing === h.id ? null : h.id); setReason(""); }}>Refuse</button>}
-                      {h.id === "sealed" && role === "seller" && !h.report && (
-                        <input value={seal} onChange={(e) => setSeal(e.target.value.toUpperCase())} maxLength={20} placeholder="Seal no." aria-label="Container seal number"
-                          className="w-28 rounded-lg border border-line bg-deep px-2 py-1 text-xs num" />
+                      {otherDone && h.from !== h.to && (
+                        <button
+                          className="rounded-lg border border-warn/60 px-3 py-1 text-xs text-warn"
+                          onClick={() => {
+                            setRefusing(refusing === h.id ? null : h.id);
+                            setReason('');
+                          }}
+                        >
+                          Refuse
+                        </button>
                       )}
-                      <Btn small busy={busy?.includes(`"stage":"${h.id}"`) && busy.startsWith("handover")} onClick={() => act("handover", { stage: h.id, ...(h.id === "sealed" ? { sealNo: seal } : {}) })}>Confirm</Btn>
+                      {h.id === 'sealed' && role === 'seller' && !h.report && (
+                        <input
+                          value={seal}
+                          onChange={(e) => setSeal(e.target.value.toUpperCase())}
+                          maxLength={20}
+                          placeholder="Seal no."
+                          aria-label="Container seal number"
+                          className="w-28 rounded-lg border border-line bg-deep px-2 py-1 text-xs num"
+                        />
+                      )}
+                      <Btn
+                        small
+                        busy={busy?.includes(`"stage":"${h.id}"`) && busy.startsWith('handover')}
+                        onClick={() =>
+                          act('handover', {
+                            stage: h.id,
+                            ...(h.id === 'sealed' ? { sealNo: seal } : {}),
+                          })
+                        }
+                      >
+                        Confirm
+                      </Btn>
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500">{PARTIES[h.from].name}{h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ""}{h.from_at ? " · handed over" : ""}{h.to_at && h.from !== h.to ? " · received" : ""}</p>
+                <p className="text-xs text-slate-500">
+                  {PARTIES[h.from].name}
+                  {h.from !== h.to ? ` → ${PARTIES[h.to].name}` : ''}
+                  {h.from_at ? ' · handed over' : ''}
+                  {h.to_at && h.from !== h.to ? ' · received' : ''}
+                </p>
                 {open && refusing === h.id && (
-                  <form className="flex flex-col sm:flex-row gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); act("dispute", { stage: h.id, reason }).then(() => setRefusing(null)); }}>
-                    <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required placeholder="Why? e.g. seal number does not match, cartons soft" aria-label="Reason for refusing"
-                      className="flex-1 rounded-lg border border-line bg-deep px-3 py-1.5 text-xs" />
-                    <button className="rounded-lg bg-warn text-background px-3 py-1.5 text-xs font-medium" disabled={!!busy}>👆 Refuse with fingerprint</button>
+                  <form
+                    className="flex flex-col sm:flex-row gap-2 pt-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      act('dispute', { stage: h.id, reason }).then(() => setRefusing(null));
+                    }}
+                  >
+                    <input
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      maxLength={200}
+                      required
+                      placeholder="Why? e.g. seal number does not match, cartons soft"
+                      aria-label="Reason for refusing"
+                      className="flex-1 rounded-lg border border-line bg-deep px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      className="rounded-lg bg-warn text-background px-3 py-1.5 text-xs font-medium"
+                      disabled={!!busy}
+                    >
+                      👆 Refuse with fingerprint
+                    </button>
                   </form>
                 )}
                 {h.disputed_at && (
-                  <p className="text-xs text-warn">Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;{h.dispute_reason}&rdquo;. The sensor record stays as it is, and the payment can still be settled.</p>
+                  <p className="text-xs text-warn">
+                    Disputed by the {PARTIES[h.disputed_by!].name.toLowerCase()}: &ldquo;
+                    {h.dispute_reason}&rdquo;. The sensor record stays as it is, and the payment can
+                    still be settled.
+                  </p>
                 )}
-                {h.id === "delivered" && sealNo && !h.to_at && (role === "buyer" || role === "forwarder") && (
-                  <p className="text-xs text-slate-300">Check the door seal before confirming: it should read <span className="num text-ice">{sealNo}</span>, as recorded at packing.</p>
-                )}
+                {h.id === 'delivered' &&
+                  sealNo &&
+                  !h.to_at &&
+                  (role === 'buyer' || role === 'forwarder') && (
+                    <p className="text-xs text-slate-300">
+                      Check the door seal before confirming: it should read{' '}
+                      <span className="num text-ice">{sealNo}</span>, as recorded at packing.
+                    </p>
+                  )}
                 {h.report && (
-                  <p className="text-xs text-slate-400">{h.report.seal_no ? <>Seal <span className="num text-slate-200">{String(h.report.seal_no)}</span>. </> : null}At handover the cargo was {String(h.report.trusted_temp_c ?? "–")} °C, condition {String(h.report.quality_band)}. {h.anchor_tx ? <>Recorded for good. <TxLink tx={h.anchor_tx} /></> : (h.from_at && h.to_at) || h.disputed_at ? <span className="text-warn">Recording…</span> : null} <span className="proof hash">{String(h.report.readings)} signed readings, report hash {h.report_hash?.slice(0, 12)}…</span></p>
+                  <p className="text-xs text-slate-400">
+                    {h.report.seal_no ? (
+                      <>
+                        Seal <span className="num text-slate-200">{String(h.report.seal_no)}</span>
+                        .{' '}
+                      </>
+                    ) : null}
+                    At handover the cargo was {String(h.report.trusted_temp_c ?? '–')} °C, condition{' '}
+                    {String(h.report.quality_band)}.{' '}
+                    {h.anchor_tx ? (
+                      <>
+                        Recorded for good. <TxLink tx={h.anchor_tx} />
+                      </>
+                    ) : (h.from_at && h.to_at) || h.disputed_at ? (
+                      <span className="text-warn">Recording…</span>
+                    ) : null}{' '}
+                    <span className="proof hash">
+                      {String(h.report.readings)} signed readings, report hash{' '}
+                      {h.report_hash?.slice(0, 12)}…
+                    </span>
+                  </p>
                 )}
               </li>
             );
@@ -178,22 +375,50 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
         <MidnightProofs p={s?.midnight} />
         {a?.settle_tx && a.settle ? (
           <div className="space-y-2">
-            <p className="text-3xl num text-ice">{a.settle.pct}% <span className="text-base text-slate-400">to the seller</span></p>
-            <p className="text-sm">{a.settle.seller_ada} test ADA went to the seller and {a.settle.buyer_ada} back to the buyer, exactly as the terms said. <TxLink tx={a.settle_tx} /> <span className="proof">Voyage summary signed by sensors {a.settle.nodes.split("").join(", ")}.</span></p>
+            <p className="text-3xl num text-ice">
+              {a.settle.pct}% <span className="text-base text-slate-400">to the seller</span>
+            </p>
+            <p className="text-sm">
+              {a.settle.seller_ada} test ADA went to the seller and {a.settle.buyer_ada} back to the
+              buyer, exactly as the terms said. <TxLink tx={a.settle_tx} />{' '}
+              <span className="proof">
+                Voyage summary signed by sensors {a.settle.nodes.split('').join(', ')}.
+              </span>
+            </p>
           </div>
         ) : s?.summary ? (
           <div className="space-y-2 text-sm">
-            <p>{s.summary.degreeMinutes === 0 ? "The cargo was never too warm." : `The cargo was too warm for a while (${feelShort(s.summary.degreeMinutes)}).`} Warmest: <span className="num">{(s.summary.maxTempCenti / 100).toFixed(1)} °C</span>.</p>
-            <p className="text-slate-400">{s.summary.sigs.length >= 2 ? "The sensors have confirmed the voyage summary." : "Waiting for the sensors to confirm the voyage summary (2 of 3 needed)…"}</p>
-            <p className="proof text-xs text-slate-500">{s.summary.degreeMinutes} degree-minutes, {s.summary.count} readings, signed by sensors {s.summary.sigs.map((x) => x.node).join(", ") || "none yet"}.</p>
-            {role === "buyer" && s.summary.sigs.length >= 2 && a?.lock_tx && <Btn busy={busy?.startsWith("settle")} onClick={() => act("settle")}>Release payment</Btn>}
+            <p>
+              {s.summary.degreeMinutes === 0
+                ? 'The cargo was never too warm.'
+                : `The cargo was too warm for a while (${feelShort(s.summary.degreeMinutes)}).`}{' '}
+              Warmest: <span className="num">{(s.summary.maxTempCenti / 100).toFixed(1)} °C</span>.
+            </p>
+            <p className="text-slate-400">
+              {s.summary.sigs.length >= 2
+                ? 'The sensors have confirmed the voyage summary.'
+                : 'Waiting for the sensors to confirm the voyage summary (2 of 3 needed)…'}
+            </p>
+            <p className="proof text-xs text-slate-500">
+              {s.summary.degreeMinutes} degree-minutes, {s.summary.count} readings, signed by
+              sensors {s.summary.sigs.map((x) => x.node).join(', ') || 'none yet'}.
+            </p>
+            {role === 'buyer' && s.summary.sigs.length >= 2 && a?.lock_tx && (
+              <Btn busy={busy?.startsWith('settle')} onClick={() => act('settle')}>
+                Release payment
+              </Btn>
+            )}
           </div>
-        ) : delivered?.anchor_tx && (role === "buyer" || role === "seller") ? (
-          <Btn busy={busy?.startsWith("close")} onClick={() => act("close")}>Close voyage and ask the sensors to confirm</Btn>
-        ) : <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>}
+        ) : delivered?.anchor_tx && (role === 'buyer' || role === 'seller') ? (
+          <Btn busy={busy?.startsWith('close')} onClick={() => act('close')}>
+            Close voyage and ask the sensors to confirm
+          </Btn>
+        ) : (
+          <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>
+        )}
       </Card>
 
-      {role !== "insurer" && <LoggerUpload container={container} />}
+      {role !== 'insurer' && <LoggerUpload container={container} />}
       <EvidencePanel container={container} />
     </main>
   );
@@ -201,30 +426,64 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
 
 /** Degree-minutes in words: 30 is "1 °C too warm for 30 min". */
 function feelShort(dm: number) {
-  if (dm <= 0) return "never too warm";
+  if (dm <= 0) return 'never too warm';
   return dm < 120 ? `1 °C too warm for ${dm} min` : `1 °C too warm for ${+(dm / 60).toFixed(1)} h`;
 }
 
-function Card({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+function Card({
+  n,
+  title,
+  done,
+  children,
+}: {
+  n: number;
+  title: string;
+  done: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <section className="panel p-4 space-y-3">
       <h2 className="flex items-center gap-2">
-        <span className={`h-6 w-6 rounded-full grid place-items-center text-xs ${done ? "bg-ok text-background" : "border border-line text-slate-400"}`}>{done ? "✓" : n}</span>{title}
+        <span
+          className={`h-6 w-6 rounded-full grid place-items-center text-xs ${done ? 'bg-ok text-background' : 'border border-line text-slate-400'}`}
+        >
+          {done ? '✓' : n}
+        </span>
+        {title}
       </h2>
       {children}
     </section>
   );
 }
 
-function Btn({ children, onClick, busy, small }: { children: React.ReactNode; onClick: () => void; busy?: boolean; small?: boolean }) {
+function Btn({
+  children,
+  onClick,
+  busy,
+  small,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  busy?: boolean;
+  small?: boolean;
+}) {
   return (
-    <button disabled={busy} onClick={onClick} className={`rounded-lg bg-ice text-background font-medium disabled:opacity-50 ${small ? "px-3 py-1 text-xs" : "px-4 py-2.5 text-sm w-full sm:w-auto"}`}>
-      {busy ? "Waiting for fingerprint…" : <>👆 {children}</>}
+    <button
+      disabled={busy}
+      onClick={onClick}
+      className={`rounded-lg bg-ice text-background font-medium disabled:opacity-50 ${small ? 'px-3 py-1 text-xs' : 'px-4 py-2.5 text-sm w-full sm:w-auto'}`}
+    >
+      {busy ? 'Waiting for fingerprint…' : <>👆 {children}</>}
     </button>
   );
 }
 
 function TxLink({ tx }: { tx: string }) {
-  if (tx === "offline") return <span className="text-xs text-warn">(test mode: not on the blockchain)</span>;
-  return <a className="text-ice underline text-xs" href={TX + tx} target="_blank" rel="noreferrer">See the public record</a>;
+  if (tx === 'offline')
+    return <span className="text-xs text-warn">(test mode: not on the blockchain)</span>;
+  return (
+    <a className="text-ice underline text-xs" href={TX + tx} target="_blank" rel="noreferrer">
+      See the public record
+    </a>
+  );
 }

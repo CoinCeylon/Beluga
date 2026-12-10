@@ -10,8 +10,16 @@ export interface BelugaPrivateState {
 export const encodeTemp = (c: number) => BigInt(Math.round((c + 60) * 10));
 
 export const witnesses = {
-  batchReadings: ({ privateState }: { privateState: BelugaPrivateState }): [BelugaPrivateState, bigint[]] => [privateState, privateState.readings],
-  batchSalt: ({ privateState }: { privateState: BelugaPrivateState }): [BelugaPrivateState, Uint8Array] => [privateState, privateState.salt],
+  batchReadings: ({
+    privateState,
+  }: {
+    privateState: BelugaPrivateState;
+  }): [BelugaPrivateState, bigint[]] => [privateState, privateState.readings],
+  batchSalt: ({
+    privateState,
+  }: {
+    privateState: BelugaPrivateState;
+  }): [BelugaPrivateState, Uint8Array] => [privateState, privateState.salt],
 };
 
 // Rounds up, so a reading of -17.96 °C encodes as -17.9 and is never let through as -18.0.

@@ -1,23 +1,38 @@
-import Link from "next/link";
-import { currentAccount, ROLE_NAME } from "@/lib/auth";
-import { SignOutButton } from "./SignOutButton";
-import { ProofToggle } from "./ProofToggle";
+import { currentAccount, ROLE_NAME } from '@/lib/auth';
+import Link from 'next/link';
+import { ProofToggle } from './ProofToggle';
+import { SignOutButton } from './SignOutButton';
 
-export async function Nav({ active }: { active: "live" | "shipment" | "insurer" | "operator" }) {
+export async function Nav({ active }: { active: 'live' | 'shipment' | 'insurer' | 'operator' }) {
   const me = await currentAccount();
-  const cls = (on: boolean) => `px-3 py-1.5 rounded-full text-sm ${on ? "bg-ice/15 text-ice" : "text-slate-400 hover:text-foreground"}`;
+  const cls = (on: boolean) =>
+    `px-3 py-1.5 rounded-full text-sm ${on ? 'bg-ice/15 text-ice' : 'text-slate-400 hover:text-foreground'}`;
   return (
     <nav className="mx-auto w-full max-w-7xl px-4 pt-4 flex flex-wrap items-center justify-between gap-2">
-      <Link href="/" className="font-display text-xl font-semibold">🐋 Beluga</Link>
+      <Link href="/" className="font-display text-xl font-semibold">
+        🐋 Beluga
+      </Link>
       <div className="flex flex-wrap items-center gap-1">
-        <Link href="/" className={cls(active === "live")}>Live container</Link>
-        <Link href="/shipment" className={cls(active === "shipment")}>Shipment<span className="hidden sm:inline"> & payment</span></Link>
-        <Link href="/insurer" className={cls(active === "insurer")}>Insurer</Link>
-        {me?.role === "operator" && <Link href="/operator" className={cls(active === "operator")}>Operator</Link>}
+        <Link href="/" className={cls(active === 'live')}>
+          Live container
+        </Link>
+        <Link href="/shipment" className={cls(active === 'shipment')}>
+          Shipment<span className="hidden sm:inline"> & payment</span>
+        </Link>
+        <Link href="/insurer" className={cls(active === 'insurer')}>
+          Insurer
+        </Link>
+        {me?.role === 'operator' && (
+          <Link href="/operator" className={cls(active === 'operator')}>
+            Operator
+          </Link>
+        )}
         {me && (
           <span className="ml-2 flex items-center gap-2 text-xs text-slate-400">
             <ProofToggle />
-            <span title={me.org} className="rounded bg-panel px-2 py-1">Signed in: {ROLE_NAME[me.role]}</span>
+            <span title={me.org} className="rounded bg-panel px-2 py-1">
+              Signed in: {ROLE_NAME[me.role]}
+            </span>
             <SignOutButton />
           </span>
         )}

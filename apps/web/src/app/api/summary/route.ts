@@ -1,8 +1,8 @@
-import { addSummarySig, pendingSummary } from "@/lib/workflow";
+import { addSummarySig, pendingSummary } from '@/lib/workflow';
 
 // Nodes poll this, recompute the summary from their own logs, and post a signature if it matches.
 export async function GET(req: Request) {
-  const container = new URL(req.url).searchParams.get("container") ?? "";
+  const container = new URL(req.url).searchParams.get('container') ?? '';
   return Response.json(pendingSummary(container));
 }
 

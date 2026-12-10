@@ -3,7 +3,15 @@
 // high-quality life. HQL values below are demo figures for frozen tuna loins,
 // interpolated on a log scale; replace them with the buyer's spec.
 const HQL_DAYS: [number, number][] = [
-  [-30, 720], [-24, 540], [-18, 365], [-15, 240], [-12, 150], [-9, 80], [-5, 30], [0, 7], [5, 2],
+  [-30, 720],
+  [-24, 540],
+  [-18, 365],
+  [-15, 240],
+  [-12, 150],
+  [-9, 80],
+  [-5, 30],
+  [0, 7],
+  [5, 2],
 ];
 
 export function hqlDays(t: number): number {
@@ -25,8 +33,12 @@ export interface ShelfLife {
   extraLossDays: number; // life lost compared with a perfect -18 °C voyage of the same length
 }
 
-export function predictShelfLife(points: { ts: string; value: number | null }[], startDays = 365): ShelfLife {
-  let used = 0, hours = 0;
+export function predictShelfLife(
+  points: { ts: string; value: number | null }[],
+  startDays = 365
+): ShelfLife {
+  let used = 0,
+    hours = 0;
   for (let i = 0; i < points.length - 1; i++) {
     const v = points[i].value;
     if (v === null) continue;
