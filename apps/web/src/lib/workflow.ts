@@ -41,7 +41,7 @@ function autoDispute(container: string) {
 function markDisputed(container: string, h: Row, by: Role, reason: string) {
   const st = STAGES.find((x) => x.id === h.stage)!;
   db.prepare("UPDATE handovers SET disputed_by=?, dispute_reason=?, disputed_at=? WHERE id=? AND disputed_at IS NULL").run(by, reason, now(), h.id as number);
-  event(container, "handover_disputed", `${st.label}: disputed by the ${by}: "${reason}". The node evidence stays on record and settlement can still run.`);
+  event(container, "handover_disputed", `${st.label}: disputed by the ${by}: "${reason}". The sensor record stays as it is, and the payment can still be settled.`);
   // The party that did confirm anchors the report, with the dispute noted.
   const confirmer = (h.from_at ? st.from : st.to) as ChainRole;
   const extra = { disputed_by: by, dispute_hash: blake2b256Hex(new TextEncoder().encode(reason)) };
@@ -146,7 +146,7 @@ export async function lockFunds(container: string) {
     tx = res.txHash;
   }
   db.prepare("UPDATE agreements SET lock_tx=? WHERE container=?").run(tx, container);
-  event(container, "escrow_locked", `Buyer locked ${Number(a.amount_lovelace) / 1e6} tADA in the escrow${tx === "offline" ? " (chain off)" : ""}.`);
+  event(container, "escrow_locked", `Buyer locked ${Number(a.amount_lovelace) / 1e6} test ADA until delivery${tx === "offline" ? " (test mode)" : ""}.`);
   return tx;
 }
 
@@ -204,7 +204,7 @@ export async function confirmHandover(container: string, stage: StageId, role: R
   if (h.from_at && h.to_at && !h.anchor_tx) {
     if (!chainEnabled()) {
       db.prepare("UPDATE handovers SET anchor_tx='offline' WHERE id=?").run(h.id);
-      event(container, "handover_anchored", `${st.label}: report hash ${String(h.report_hash).slice(0, 12)}… recorded (chain off).`);
+      event(container, "handover_anchored", `${st.label}: handover report recorded (test mode).`);
     } else {
       // Anchoring waits for the wallet's previous transaction to confirm, which can take a minute,
       // so it runs in the background; the page polls and shows the transaction when it lands.
@@ -224,14 +224,14 @@ async function anchorHandover(container: string, id: number, label: string, paye
         // The receiving party anchors the report and pays the fee.
         const { txHash } = await c.anchor(mnemonic(payer)!, { action: "handover", container, stage, report_hash: reportHash, ...extra });
         db.prepare("UPDATE handovers SET anchor_tx=? WHERE id=?").run(txHash, id);
-        event(container, "handover_anchored", `${label}: report hash ${reportHash.slice(0, 12)}… anchored on Cardano${extra.disputed_by ? `, marked disputed by the ${extra.disputed_by}` : ""}.`);
+        event(container, "handover_anchored", `${label}: handover report recorded on Cardano for good${extra.disputed_by ? `, marked as disputed by the ${extra.disputed_by}` : ""}.`);
         return;
       } catch (e) {
         console.error(`anchor ${stage} attempt ${attempt} failed:`, (e as Error).message);
         await new Promise((r) => setTimeout(r, 15000));
       }
     }
-    event(container, "handover_anchor_failed", `${label}: could not anchor on Cardano. Will retry when the page reloads.`);
+    event(container, "handover_anchor_failed", `${label}: could not record on Cardano yet. It tries again when the page reloads.`);
   } finally {
     anchoring.delete(id);
   }
@@ -250,7 +250,7 @@ export function requestSummary(container: string) {
   const s = computeSummary(container, upToSeq);
   db.prepare("INSERT INTO summaries (container, summary, sigs, created_at) VALUES (?,?,?,?) ON CONFLICT(container) DO UPDATE SET summary=excluded.summary, sigs='[]', created_at=excluded.created_at")
     .run(container, JSON.stringify({ ...s, upToSeq }), "[]", now());
-  event(container, "summary_requested", `Voyage closed. Asked the nodes to sign the summary (${s.degreeMinutes} degree-minutes over, ${s.count} readings).`);
+  event(container, "summary_requested", `Voyage closed. Asked the sensors to confirm the voyage summary (${s.degreeMinutes} degree-minutes too warm, ${s.count} readings).`);
   return s;
 }
 
@@ -271,7 +271,7 @@ export function addSummarySig(container: string, node: string, signature: string
   if (p.sigs.some((x) => x.node === node)) return;
   p.sigs.push({ node, keyIndex, signature });
   db.prepare("UPDATE summaries SET sigs=? WHERE container=?").run(JSON.stringify(p.sigs), container);
-  event(container, "summary_signed", `Node ${node} checked the summary against its own log and signed it.`, node);
+  event(container, "summary_signed", `Sensor ${node} checked the summary against its own record and confirmed it.`, node);
 }
 
 export async function settleEscrow(container: string) {
@@ -299,6 +299,6 @@ export async function settleEscrow(container: string) {
   db.prepare("UPDATE agreements SET settle_tx=?, settle_json=? WHERE container=?").run(tx, JSON.stringify(settle), container);
   const disputes = db.prepare("SELECT stage, disputed_by FROM handovers WHERE container=? AND disputed_at IS NOT NULL").all(container) as Row[];
   const note = disputes.length ? ` Settled on the node evidence; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(", ")}.` : "";
-  event(container, "escrow_settled", `Escrow settled: ${pct}% (${settle.seller_ada} tADA) to the seller, ${settle.buyer_ada} tADA back to the buyer.${note}`);
+  event(container, "escrow_settled", `Payment released: ${pct}% (${settle.seller_ada} test ADA) to the seller, ${settle.buyer_ada} test ADA back to the buyer.${note}`);
   return tx;
 }

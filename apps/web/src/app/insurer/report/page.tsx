@@ -30,7 +30,7 @@ export default async function Report({ searchParams }: { searchParams: Promise<R
       </div>
 
       <header className="border-b border-slate-300 pb-4">
-        <p className="text-xs uppercase tracking-[0.25em] text-sky-700">Beluga · cold-chain claim report</p>
+        <p className="text-sm text-sky-800">Beluga cold-chain claim report</p>
         <h1 className="mt-1 text-2xl font-semibold">Container <span className="num">{container}</span></h1>
         <p className="text-sm text-slate-600">{agreed ? `${agreed.product} · ${agreed.route} · ` : ""}limit {f.limitC} °C · generated {fmt(new Date().toISOString())} UTC</p>
       </header>

@@ -29,7 +29,7 @@ export function TermsForm({ busy, onSubmit }: { busy: boolean; onSubmit: (t: Ter
           <input className={input} value={t.product} maxLength={60} onChange={(e) => set("product", e.target.value)} required /></label>
         <label className="space-y-1"><span className="text-xs text-slate-400">Quantity (t)</span>
           <input className={input + " num"} type="number" min={0.1} max={30} step={0.1} value={t.quantityT} onChange={(e) => set("quantityT", Number(e.target.value))} required /></label>
-        <label className="space-y-1"><span className="text-xs text-slate-400">Payment locked by the buyer (tADA)</span>
+        <label className="space-y-1"><span className="text-xs text-slate-400">Payment locked by the buyer (test ADA)</span>
           <input className={input + " num"} type="number" min={2} max={200} value={t.amountAda} onChange={(e) => set("amountAda", Number(e.target.value))} required /></label>
         <label className="space-y-1"><span className="text-xs text-slate-400">Settle within (days)</span>
           <input className={input + " num"} type="number" min={22} max={90} value={t.deadlineDays} onChange={(e) => set("deadlineDays", Number(e.target.value))} required /></label>
@@ -38,7 +38,7 @@ export function TermsForm({ busy, onSubmit }: { busy: boolean; onSubmit: (t: Ter
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-xs text-slate-400">Payout to the seller by time too warm (degree-minutes over −18 °C)</legend>
+        <legend className="text-xs text-slate-400">What the seller gets if the cargo gets too warm. Warmth is counted in degree-minutes: 1 °C too warm for 30 minutes is 30.</legend>
         {t.bands.map((b, i) => (
           <div key={i} className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
             <span className="text-xs text-slate-500">up to</span>
@@ -52,13 +52,13 @@ export function TermsForm({ busy, onSubmit }: { busy: boolean; onSubmit: (t: Ter
 
       <div className="rounded-lg border border-line bg-deep/60 p-3 text-xs text-slate-300 space-y-1">
         <p className="font-medium text-slate-200">In plain words</p>
-        <p>The buyer locks {t.amountAda} tADA for {t.quantityT} t of {t.product.toLowerCase()}. If it stays at or below −18 °C, the seller gets {t.bands[0].sellerPct}%.</p>
+        <p>The buyer locks {t.amountAda} test ADA for {t.quantityT} t of {t.product.toLowerCase()}. If it stays at or below −18 °C, the seller gets {t.bands[0].sellerPct}%.</p>
         <p>Too warm for up to {t.bands[1].maxDegreeMinutes} degree-minutes ({feel(t.bands[1].maxDegreeMinutes)}): {t.bands[1].sellerPct}%. Up to {t.bands[2].maxDegreeMinutes} ({feel(t.bands[2].maxDegreeMinutes)}): {t.bands[2].sellerPct}%. Worse: 0%.</p>
         <p>If nobody settles within {t.deadlineDays} days, the buyer can take the money back {15} days later.</p>
       </div>
 
       <button disabled={busy} className="rounded-lg bg-ice text-background font-medium disabled:opacity-50 px-4 py-2.5 text-sm w-full sm:w-auto">
-        {busy ? "Waiting for fingerprint…" : `👆 Propose terms (${t.amountAda} tADA)`}
+        {busy ? "Waiting for fingerprint…" : `👆 Propose terms (${t.amountAda} test ADA)`}
       </button>
     </form>
   );

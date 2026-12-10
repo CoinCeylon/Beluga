@@ -8,8 +8,8 @@ export function MidnightProofs({ p, compact = false }: { p: ProofStatus | null |
   if (!p) {
     return (
       <p className="text-xs text-slate-500">
-        Privacy proof on Midnight (buyer and insurer see &quot;compliant&quot; without the raw log): <span className="text-ok">contract live on Midnight Preview</span>.
-        Prove this voyage from the laptop with <span className="num">pnpm prove</span>. <span className="num text-slate-600">contract {LIVE_CONTRACT.slice(0, 10)}…</span>
+        Private proof: the buyer and insurer can see that every reading stayed within the limit without seeing the readings themselves (on Midnight). Not run for this voyage yet.
+        <span className="proof"> Run <span className="hash">pnpm prove</span> from the laptop; contract <span className="hash">{LIVE_CONTRACT.slice(0, 10)}…</span> on Midnight Preview.</span>
       </p>
     );
   }
@@ -18,11 +18,11 @@ export function MidnightProofs({ p, compact = false }: { p: ProofStatus | null |
   return (
     <div className="space-y-1.5 text-sm">
       <p>
-        <span className={all ? "text-ok" : "text-warn"}>{p.proven} of {p.total}</span> batches of 12 readings proven at or below the limit on Midnight{" "}
-        {dry ? <span className="text-warn">(local dry run, not on chain)</span> : <span className="text-slate-400">{p.network}</span>}.
-        {p.refused > 0 && <span className="text-bad"> {p.refused} batch{p.refused > 1 ? "es" : ""} had a reading above the limit, so the circuit refuses to prove {p.refused > 1 ? "them" : "it"}.</span>}
+        <span className={all ? "text-ok" : "text-warn"}>{p.proven} of {p.total}</span> groups of 12 readings privately proven to be within the limit{" "}
+        {dry ? <span className="text-warn">(practice run, not on the blockchain)</span> : <span className="text-slate-400">on Midnight</span>}.
+        {p.refused > 0 && <span className="text-bad"> {p.refused} group{p.refused > 1 ? "s" : ""} had a reading above the limit, so {p.refused > 1 ? "they" : "it"} can't be proven.</span>}
       </p>
-      <p className="text-xs text-slate-500">Only a salted commitment per batch is on chain; the temperatures stay private. {!dry && <><span className="num">contract {p.contract.slice(0, 10)}…</span> · </>}run {hm(p.at)} UTC</p>
+      <p className="proof text-xs text-slate-500">Only a salted commitment per batch is on chain; the temperatures stay private. Network {p.network}. {!dry && <><span className="num">contract {p.contract.slice(0, 10)}…</span> · </>}run {hm(p.at)} UTC</p>
       {!compact && (
         <div className="flex flex-wrap gap-1" aria-label="Midnight proof per batch">
           {p.batches.map((b) => (
