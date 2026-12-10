@@ -7,6 +7,7 @@ import { proofStatus } from "./midnight";
 import { STAGES, type Role, type StageId } from "./roles";
 import type { TermsInput } from "./terms";
 import type { Role as ChainRole } from "@beluga/chain";
+import { holdForSignature, partyWallet, takePending } from "./wallets";
 
 type Row = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -71,7 +72,7 @@ export async function shipment(container: string) {
   const hs = db.prepare("SELECT * FROM handovers WHERE container=? ORDER BY id").all(container) as Row[];
   const s = db.prepare("SELECT * FROM summaries WHERE container=?").get(container) as Row | undefined;
   const wallets = chainEnabled()
-    ? Object.fromEntries(await Promise.all((["buyer", "seller", "forwarder"] as const).map(async (r) => [r, await walletInfo(r).catch(() => null)])))
+    ? Object.fromEntries(await Promise.all((["buyer", "seller", "forwarder"] as const).map(async (r) => [r, await partyWallet(r).catch(() => null)])))
     : null;
   // Self-heal: a fully confirmed handover that isn't anchored yet (failed, or the server restarted) gets anchored now.
   if (chainEnabled()) {
@@ -103,7 +104,7 @@ export async function createAgreement(container: string, input: TermsInput) {
   if (db.prepare("SELECT 1 FROM agreements WHERE container=?").get(container)) throw new Error("Agreement already exists");
   const nodes = db.prepare("SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node").all(container) as Row[];
   if (nodes.length !== 3) throw new Error("Start the container's nodes first, so their keys go into the terms");
-  const [buyer, seller, forwarder] = await Promise.all([walletInfo("buyer"), walletInfo("seller"), walletInfo("forwarder")]);
+  const [buyer, seller, forwarder] = await Promise.all([partyWallet("buyer"), partyWallet("seller"), partyWallet("forwarder")]);
   const t0 = Date.now();
   const terms = {
     container,
@@ -111,6 +112,9 @@ export async function createAgreement(container: string, input: TermsInput) {
     route: "Colombo (LKCMB) → Rotterdam (NLRTM)",
     limitC: -18,
     buyer: buyer?.pkh ?? "", seller: seller?.pkh ?? "", forwarder: forwarder?.pkh ?? "",
+    // Fixed when the terms are made, so changing a wallet later can't redirect the payment.
+    payTo: { buyer: buyer?.address ?? "", seller: seller?.address ?? "" },
+    ownWallet: { buyer: !!buyer?.own, seller: !!seller?.own, forwarder: !!forwarder?.own },
     nodeKeys: nodes.map((n) => n.pubkey as string),
     bands: input.bands,
     deadline: t0 + input.deadlineDays * DAY,
@@ -134,20 +138,38 @@ function agreementRow(container: string) {
   return a;
 }
 
-export async function lockFunds(container: string) {
+/** Returns the lock transaction, or `{ sign }` when the buyer must sign it in their own wallet first. */
+export async function lockFunds(container: string, accountId: string): Promise<string | { sign: string }> {
   const a = agreementRow(container);
   if (!a.forwarder_at || !a.buyer_at) throw new Error("All three parties must sign first");
   if (a.lock_tx) throw new Error("Already locked");
   const terms = JSON.parse(a.terms as string);
-  let tx = "offline";
-  if (chainEnabled()) {
-    const c = await chain();
-    const res = await c.lock(mnemonic("buyer")!, terms, Number(a.amount_lovelace));
-    tx = res.txHash;
+  if (!chainEnabled()) return finishLock(container, a, "offline", false);
+  const c = await chain();
+  if (terms.ownWallet?.buyer) {
+    const unsigned = await c.buildLock(terms.payTo.buyer, terms, Number(a.amount_lovelace));
+    holdForSignature(container, { kind: "lock", accountId, unsigned, meta: {} });
+    return { sign: unsigned };
   }
-  db.prepare("UPDATE agreements SET lock_tx=? WHERE container=?").run(tx, container);
-  event(container, "escrow_locked", `Buyer locked ${Number(a.amount_lovelace) / 1e6} test ADA until delivery${tx === "offline" ? " (test mode)" : ""}.`);
+  const res = await c.lock(mnemonic("buyer")!, terms, Number(a.amount_lovelace));
+  return finishLock(container, a, res.txHash, false);
+}
+
+function finishLock(container: string, a: Row, tx: string, own: boolean) {
+  db.prepare("UPDATE agreements SET lock_tx=? WHERE container=? AND lock_tx IS NULL").run(tx, container);
+  event(container, "escrow_locked", `Buyer locked ${Number(a.amount_lovelace) / 1e6} test ADA until delivery${own ? ", from their own wallet" : ""}${tx === "offline" ? " (test mode)" : ""}.`);
   return tx;
+}
+
+/** The buyer's wallet signed what we built: add its signature, submit, and record the result. */
+export async function submitSigned(container: string, accountId: string, witnessSet: string) {
+  const p = takePending(container, accountId);
+  const c = await chain();
+  const txHash = await c.submitWitnessed(p.unsigned, witnessSet);
+  const a = agreementRow(container);
+  if (p.kind === "lock") return finishLock(container, a, txHash, true);
+  finishSettle(container, a, txHash, p.meta.pct, true);
+  return txHash;
 }
 
 /** Container seal numbers look like "MLCN4471203" or "ML-CN 4471203": letters, digits, spaces and dashes. */
@@ -274,7 +296,8 @@ export function addSummarySig(container: string, node: string, signature: string
   event(container, "summary_signed", `Sensor ${node} checked the summary against its own record and confirmed it.`, node);
 }
 
-export async function settleEscrow(container: string) {
+/** Returns the settlement transaction, or `{ sign }` when the buyer must sign it in their own wallet first. */
+export async function settleEscrow(container: string, accountId: string): Promise<string | { sign: string }> {
   const a = agreementRow(container);
   if (!a.lock_tx) throw new Error("Funds are not locked");
   if (a.settle_tx) throw new Error("Already settled");
@@ -283,22 +306,30 @@ export async function settleEscrow(container: string) {
   const terms = JSON.parse(a.terms as string);
   const { sellerPct } = await chain();
   const pct = sellerPct(terms.bands, p.summary.degreeMinutes);
-  let tx = "offline";
-  if (chainEnabled() && a.lock_tx !== "offline") {
-    const c = await chain();
-    const [buyer, seller] = await Promise.all([walletInfo("buyer"), walletInfo("seller")]);
-    const res = await c.settle({
-      signerWords: mnemonic("buyer")!, signerRole: "buyer", terms, escrow: { txHash: a.lock_tx as string, outputIndex: 0 },
-      summary: p.summary, sigs: p.sigs.map((s) => ({ keyIndex: s.keyIndex, signature: s.signature })),
-      buyerAddress: buyer!.address, sellerAddress: seller!.address,
-    });
-    tx = res.txHash;
+  if (!chainEnabled() || a.lock_tx === "offline") return finishSettle(container, a, "offline", pct, false);
+  const c = await chain();
+  const [buyerDemo, sellerDemo] = await Promise.all([walletInfo("buyer"), walletInfo("seller")]);
+  const common = {
+    signerRole: "buyer" as const, terms, escrow: { txHash: a.lock_tx as string, outputIndex: 0 },
+    summary: p.summary, sigs: p.sigs.map((s) => ({ keyIndex: s.keyIndex, signature: s.signature })),
+    buyerAddress: terms.payTo?.buyer || buyerDemo!.address, sellerAddress: terms.payTo?.seller || sellerDemo!.address,
+  };
+  if (terms.ownWallet?.buyer) {
+    const { unsigned } = await c.buildSettle({ ...common, signerAddress: terms.payTo.buyer });
+    holdForSignature(container, { kind: "settle", accountId, unsigned, meta: { pct } });
+    return { sign: unsigned };
   }
+  const res = await c.settle({ ...common, signerWords: mnemonic("buyer")! });
+  return finishSettle(container, a, res.txHash, pct, false);
+}
+
+function finishSettle(container: string, a: Row, tx: string, pct: number, own: boolean) {
+  const p = pendingSummary(container)!;
   const amount = Number(a.amount_lovelace);
   const settle = { pct, seller_ada: (amount * pct) / 100 / 1e6, buyer_ada: (amount * (100 - pct)) / 100 / 1e6, nodes: p.sigs.map((s) => s.node).join("") };
   db.prepare("UPDATE agreements SET settle_tx=?, settle_json=? WHERE container=?").run(tx, JSON.stringify(settle), container);
   const disputes = db.prepare("SELECT stage, disputed_by FROM handovers WHERE container=? AND disputed_at IS NOT NULL").all(container) as Row[];
   const note = disputes.length ? ` Settled on the node evidence; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(", ")}.` : "";
-  event(container, "escrow_settled", `Payment released: ${pct}% (${settle.seller_ada} test ADA) to the seller, ${settle.buyer_ada} test ADA back to the buyer.${note}`);
+  event(container, "escrow_settled", `Payment released${own ? " by the buyer's own wallet" : ""}: ${pct}% (${settle.seller_ada} test ADA) to the seller, ${settle.buyer_ada} test ADA back to the buyer.${note}`);
   return tx;
 }

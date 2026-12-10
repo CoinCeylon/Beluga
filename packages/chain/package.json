@@ -7,13 +7,17 @@
   "description": "Cardano Preprod transactions for the Beluga escrow (Mesh + Koios).",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "cli": "node --experimental-strip-types --no-warnings src/cli.ts",
-    "sync-contract": "node -e \"require('fs').copyFileSync('../../contracts/aiken/plutus.json','src/escrow.plutus.json')\""
+    "sync-contract": "node -e \"require('fs').copyFileSync('../../contracts/aiken/plutus.json','src/escrow.plutus.json')\"",
+    "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts"
   },
   "dependencies": {
     "@beluga/core": "workspace:*",
-    "@meshsdk/core": "2.0.1"
+    "@meshsdk/core": "2.0.1",
+    "@meshsdk/core-cst": "2.0.1"
   }
 }

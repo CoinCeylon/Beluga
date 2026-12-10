@@ -3,6 +3,7 @@ import {
   KoiosProvider, MeshTxBuilder, MeshWallet, applyCborEncoding, deserializeAddress,
   resolveSlotNo, serializePlutusScript, type UTxO,
 } from "@meshsdk/core";
+import { addVKeyWitnessSetToTransaction } from "@meshsdk/core-cst";
 import type { VoyageSummary } from "@beluga/core";
 
 const blueprint = JSON.parse(readFileSync(new URL("./escrow.plutus.json", import.meta.url), "utf8"));
@@ -120,22 +121,41 @@ function pickCollateral(utxos: UTxO[]) {
   return pure[0];
 }
 
-/** Buyer locks the payment at the script with the agreed terms as inline datum. */
+/** Build (not sign) the lock: the buyer's payment goes to the script with the agreed terms as inline datum. */
+export async function buildLock(address: string, terms: Terms, lovelace: number, utxos?: UTxO[]) {
+  utxos ??= await provider().fetchAddressUTxOs(address);
+  return builder()
+    .txOut(SCRIPT_ADDRESS, [{ unit: "lovelace", quantity: String(lovelace) }])
+    .txOutInlineDatumValue(datumJson(terms), "JSON")
+    .metadataValue(1967, { app: "beluga", action: "lock", container: terms.container })
+    .changeAddress(address)
+    .selectUtxosFrom(utxos)
+    .complete();
+}
+
+/** Buyer locks the payment with a server-held demo wallet. */
 export async function lock(buyerWords: string[], terms: Terms, lovelace: number) {
   const { w, address } = await wallet(buyerWords);
   return exclusive(address, async () => {
-    const utxos = await w.getUtxos();
-    const unsigned = await builder()
-      .txOut(SCRIPT_ADDRESS, [{ unit: "lovelace", quantity: String(lovelace) }])
-      .txOutInlineDatumValue(datumJson(terms), "JSON")
-      .metadataValue(1967, { app: "beluga", action: "lock", container: terms.container })
-      .changeAddress(address)
-      .selectUtxosFrom(utxos)
-      .complete();
+    const unsigned = await buildLock(address, terms, lovelace, await w.getUtxos());
     const txHash = await w.submitTx(await w.signTx(unsigned));
     return { txHash, outputIndex: 0 };
   });
 }
+
+/**
+ * A transaction signed in the party's own wallet (CIP-30 signTx returns only the witness set).
+ * The server built the body, so it adds the witnesses and submits; the wallet never shares a key.
+ */
+export function withWitnesses(unsigned: string, witnessSet: string) {
+  return addVKeyWitnessSetToTransaction(unsigned, witnessSet);
+}
+export async function submitWitnessed(unsigned: string, witnessSet: string) {
+  return provider().submitTx(withWitnesses(unsigned, witnessSet));
+}
+
+/** Payment key hash of a wallet address; empty for script addresses. */
+export const addressPkh = (address: string) => deserializeAddress(address).pubKeyHash;
 
 async function findEscrowUtxo(txHash: string, outputIndex = 0) {
   const utxos = await provider().fetchUTxOs(txHash, outputIndex);
@@ -144,42 +164,48 @@ async function findEscrowUtxo(txHash: string, outputIndex = 0) {
   return u;
 }
 
-/**
- * Settle with a node-signed summary. The signer is the buyer (any time) or the
- * seller (after the deadline). The signer pays the fee.
- */
-export async function settle(opts: {
-  signerWords: string[]; signerRole: "buyer" | "seller"; terms: Terms; escrow: { txHash: string; outputIndex: number };
+type SettleOpts = {
+  signerRole: "buyer" | "seller"; terms: Terms; escrow: { txHash: string; outputIndex: number };
   summary: VoyageSummary; sigs: { keyIndex: number; signature: string }[]; buyerAddress: string; sellerAddress: string;
-}) {
-  const { w, address, pkh } = await wallet(opts.signerWords);
-  return exclusive(address, async () => {
-    const utxos = await w.getUtxos();
-    const esc = await findEscrowUtxo(opts.escrow.txHash, opts.escrow.outputIndex);
-    const locked = Number(esc.output.amount.find((a) => a.unit === "lovelace")!.quantity);
-    const pct = sellerPct(opts.terms.bands, opts.summary.degreeMinutes);
-    const sellerShare = Math.floor((locked * pct) / 100);
-    const buyerShare = locked - sellerShare;
-    const col = pickCollateral(utxos);
+};
 
-    const tx = builder()
-      .spendingPlutusScriptV3()
-      .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
-      .txInInlineDatumPresent()
-      .txInRedeemerValue(settleRedeemer(opts.summary, opts.sigs), "JSON")
-      .txInScript(SCRIPT_CBOR)
-      .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
-      .requiredSignerHash(pkh);
-    if (sellerShare > 0) tx.txOut(opts.sellerAddress, [{ unit: "lovelace", quantity: String(sellerShare) }]);
-    if (buyerShare > 0) tx.txOut(opts.buyerAddress, [{ unit: "lovelace", quantity: String(buyerShare) }]);
-    if (opts.signerRole === "seller") tx.invalidBefore(Number(resolveSlotNo("preprod", opts.terms.deadline + 1000)) + 1);
-    const unsigned = await tx
-      .metadataValue(1967, { app: "beluga", action: "settle", container: opts.terms.container, readings_root: opts.summary.readingsRoot, seller_pct: pct })
-      .changeAddress(address)
-      .selectUtxosFrom(utxos)
-      .complete();
+/** Build (not sign) the settlement. The signer is the buyer (any time) or the seller (after the deadline) and pays the fee. */
+export async function buildSettle(opts: SettleOpts & { signerAddress: string; utxos?: UTxO[] }) {
+  const utxos = opts.utxos ?? (await provider().fetchAddressUTxOs(opts.signerAddress));
+  const pkh = addressPkh(opts.signerAddress);
+  const esc = await findEscrowUtxo(opts.escrow.txHash, opts.escrow.outputIndex);
+  const locked = Number(esc.output.amount.find((a) => a.unit === "lovelace")!.quantity);
+  const pct = sellerPct(opts.terms.bands, opts.summary.degreeMinutes);
+  const sellerShare = Math.floor((locked * pct) / 100);
+  const buyerShare = locked - sellerShare;
+  const col = pickCollateral(utxos);
+
+  const tx = builder()
+    .spendingPlutusScriptV3()
+    .txIn(esc.input.txHash, esc.input.outputIndex, esc.output.amount, esc.output.address)
+    .txInInlineDatumPresent()
+    .txInRedeemerValue(settleRedeemer(opts.summary, opts.sigs), "JSON")
+    .txInScript(SCRIPT_CBOR)
+    .txInCollateral(col.input.txHash, col.input.outputIndex, col.output.amount, col.output.address)
+    .requiredSignerHash(pkh);
+  if (sellerShare > 0) tx.txOut(opts.sellerAddress, [{ unit: "lovelace", quantity: String(sellerShare) }]);
+  if (buyerShare > 0) tx.txOut(opts.buyerAddress, [{ unit: "lovelace", quantity: String(buyerShare) }]);
+  if (opts.signerRole === "seller") tx.invalidBefore(Number(resolveSlotNo("preprod", opts.terms.deadline + 1000)) + 1);
+  const unsigned = await tx
+    .metadataValue(1967, { app: "beluga", action: "settle", container: opts.terms.container, readings_root: opts.summary.readingsRoot, seller_pct: pct })
+    .changeAddress(opts.signerAddress)
+    .selectUtxosFrom(utxos)
+    .complete();
+  return { unsigned, sellerShare, buyerShare, pct };
+}
+
+/** Settle with a node-signed summary, signed by a server-held demo wallet. */
+export async function settle(opts: SettleOpts & { signerWords: string[] }) {
+  const { w, address } = await wallet(opts.signerWords);
+  return exclusive(address, async () => {
+    const { unsigned, ...rest } = await buildSettle({ ...opts, signerAddress: address, utxos: await w.getUtxos() });
     const txHash = await w.submitTx(await w.signTx(unsigned));
-    return { txHash, sellerShare, buyerShare, pct };
+    return { txHash, ...rest };
   });
 }
 

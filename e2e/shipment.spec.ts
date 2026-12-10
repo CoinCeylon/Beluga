@@ -174,3 +174,45 @@ test("a refused handover is marked disputed and custody moves on", async ({ brow
   await page().goto("/insurer/report");
   await expect(page().getByText(/was disputed by Lanka Reefer Logistics/)).toBeVisible();
 });
+
+test("a company can pay from its own wallet, proven by the wallet's signature", async ({ browser }) => {
+  const { fakeCip30 } = await import("../packages/chain/src/testwallet.ts");
+  const { op, pages } = await parties(browser);
+  await op.request.post("/api/sim/reset", { data: { container: C } }); // no terms yet, so the wallet can still be chosen
+  const buyer = pages.Buyer;
+  // Stand in for a wallet extension: window.cardano.testwallet, with signing done by a throwaway key.
+  const w = await fakeCip30();
+  await buyer.exposeFunction("__walletAddr", w.getChangeAddress);
+  await buyer.exposeFunction("__walletSignData", w.signData);
+  await buyer.addInitScript(() => {
+    const x = window as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    (window as unknown as { cardano: object }).cardano = {
+      testwallet: {
+        name: "Test wallet", icon: "", apiVersion: "0.1.0",
+        enable: async () => ({
+          getNetworkId: async () => 0,
+          getChangeAddress: () => x.__walletAddr(),
+          signData: (a: string, p: string) => x.__walletSignData(a, p),
+          signTx: async () => { throw new Error("not used in test mode"); },
+        }),
+      },
+    };
+  });
+  await buyer.goto("/shipment");
+  await buyer.getByRole("button", { name: "Link Test wallet" }).click();
+  await expect(buyer.getByText(/Payments for your company use your own wallet/)).toBeVisible();
+  expect((await (await buyer.request.get("/api/wallet")).json()).wallet.address).toBe(w.bech32);
+
+  // A signature from a different wallet is refused.
+  const other = await fakeCip30();
+  const { nonce } = await (await buyer.request.post("/api/wallet", { data: { step: "nonce" } })).json();
+  const bad = await buyer.request.post("/api/wallet", { data: { step: "link", address: await w.getChangeAddress(), signature: await other.signData("", nonce) } });
+  expect(bad.status()).toBe(400);
+  expect((await bad.json()).error).toMatch(/did not match/);
+
+  // The operator runs the site but never holds a payment wallet.
+  expect((await op.request.get("/api/wallet")).status()).toBe(403);
+
+  await buyer.getByRole("button", { name: "Use Beluga's demo wallet instead" }).click();
+  await expect(buyer.getByText(/Right now Beluga's demo wallet signs/)).toBeVisible();
+});

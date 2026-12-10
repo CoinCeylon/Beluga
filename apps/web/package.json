@@ -12,6 +12,7 @@
     "@beluga/chain": "workspace:*",
     "@beluga/core": "workspace:*",
     "@meshsdk/core": "^2.0.1",
+    "@meshsdk/core-cst": "2.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@simplewebauthn/browser": "^14.0.0",
