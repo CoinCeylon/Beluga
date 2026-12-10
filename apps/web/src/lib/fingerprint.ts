@@ -1,5 +1,6 @@
 'use client';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { rememberMethod, signInMethod, walletConfirm } from './cardano';
 
 async function call(body: object) {
   const res = await fetch('/api/auth', {
@@ -17,6 +18,13 @@ export async function fingerprint() {
   return startAuthentication({ optionsJSON: await call({ step: 'act-options' }) });
 }
 
+/** Proof for one step, the same way this browser signed in: `{ assertion }` (fingerprint) or `{ walletProof }`. */
+export async function confirmStep(): Promise<{ assertion: unknown } | { walletProof: unknown }> {
+  return signInMethod() === 'wallet'
+    ? { walletProof: await walletConfirm() }
+    : { assertion: await fingerprint() };
+}
+
 /** What an invite code is for, before enrolling. */
 export const checkInvite = (code: string) =>
   call({ step: 'invite', code }) as Promise<{ role: string; roleName: string; org: string }>;
@@ -25,7 +33,9 @@ export const checkInvite = (code: string) =>
 export async function enrol(code: string): Promise<string> {
   const optionsJSON = await call({ step: 'enrol-options', code });
   const response = await startRegistration({ optionsJSON });
-  return (await call({ step: 'enrol', code, response })).role;
+  const role = (await call({ step: 'enrol', code, response })).role;
+  rememberMethod('passkey');
+  return role;
 }
 
 /** Sign in with a passkey already on this device (the phone shows which account). */
@@ -33,6 +43,7 @@ export async function signIn() {
   const { nonce, options } = await call({ step: 'signin-options' });
   const response = await startAuthentication({ optionsJSON: options });
   await call({ step: 'signin', nonce, response });
+  rememberMethod('passkey');
 }
 
 export const signOut = () => call({ step: 'signout' });

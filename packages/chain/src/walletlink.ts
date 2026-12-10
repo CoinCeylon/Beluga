@@ -5,6 +5,10 @@ import { Address, checkSignature, generateNonce } from '@meshsdk/core-cst';
 export const linkNonce = (accountId: string) =>
   generateNonce(`Use this wallet for Beluga account ${accountId}: `);
 
+/** A one-time message for signing in, or for confirming one step, with a wallet instead of a fingerprint. */
+export const signInNonce = (purpose: 'sign in' | 'confirm a step') =>
+  generateNonce(`Beluga: ${purpose} with this wallet: `);
+
 /** CIP-30 wallets return addresses as hex bytes; people paste bech32. Accept both. */
 export function toBech32(address: string) {
   return /^[0-9a-f]+$/i.test(address)

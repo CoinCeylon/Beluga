@@ -241,18 +241,16 @@ test('a refused handover is marked disputed and custody moves on', async ({ brow
   await expect(page().getByText(/was disputed by Lanka Reefer Logistics/)).toBeVisible();
 });
 
-test("a company can pay from its own wallet, proven by the wallet's signature", async ({
-  browser,
-}) => {
-  const { fakeCip30 } = await import('../packages/chain/src/testwallet.ts');
-  const { op, pages } = await parties(browser);
-  await op.request.post('/api/sim/reset', { data: { container: C } }); // no terms yet, so the wallet can still be chosen
-  const buyer = pages.Buyer;
-  // Stand in for a wallet extension: window.cardano.testwallet, with signing done by a throwaway key.
-  const w = await fakeCip30();
-  await buyer.exposeFunction('__walletAddr', w.getChangeAddress);
-  await buyer.exposeFunction('__walletSignData', w.signData);
-  await buyer.addInitScript(() => {
+type FakeWallet = Awaited<ReturnType<typeof fakeCip30>>;
+async function fakeCip30() {
+  return (await import('../packages/chain/src/testwallet.ts')).fakeCip30();
+}
+
+/** Stand in for a wallet extension: window.cardano.testwallet, with signing done by a throwaway key. */
+async function withWallet(page: Page, w: FakeWallet) {
+  await page.exposeFunction('__walletAddr', w.getChangeAddress);
+  await page.exposeFunction('__walletSignData', w.signData);
+  await page.addInitScript(() => {
     const x = window as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     (window as unknown as { cardano: object }).cardano = {
       testwallet: {
@@ -270,6 +268,16 @@ test("a company can pay from its own wallet, proven by the wallet's signature", 
       },
     };
   });
+}
+
+test("a company can pay from its own wallet, proven by the wallet's signature", async ({
+  browser,
+}) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post('/api/sim/reset', { data: { container: C } }); // no terms yet, so the wallet can still be chosen
+  const buyer = pages.Buyer;
+  const w = await fakeCip30();
+  await withWallet(buyer, w);
   await buyer.goto('/shipment');
   await buyer.getByRole('button', { name: 'Link Test wallet' }).click();
   await expect(buyer.getByText(/Payments for your company use your own wallet/)).toBeVisible();
@@ -293,8 +301,46 @@ test("a company can pay from its own wallet, proven by the wallet's signature", 
   // The operator runs the site but never holds a payment wallet.
   expect((await op.request.get('/api/wallet')).status()).toBe(403);
 
+  // The linked wallet is also a way in: a fresh browser with no passkey signs in with it.
+  const other2 = await (await browser.newContext()).newPage();
+  await withWallet(other2, w);
+  await other2.goto('/signin');
+  await other2.getByRole('button', { name: 'Sign in with Test wallet' }).click();
+  await other2.waitForURL(/\/shipment/);
+  // ...and confirms a step with it instead of a fingerprint (here: nothing to sign yet, so the step itself refuses).
+  const { id, nonce: n2 } = await (
+    await other2.request.post('/api/auth', { data: { step: 'act-wallet-nonce' } })
+  ).json();
+  const step = await other2.request.post(`/api/shipments/${C}`, {
+    data: {
+      action: 'sign',
+      walletProof: { id, address: await w.getChangeAddress(), signature: await w.signData('', n2) },
+    },
+  });
+  expect((await step.json()).error).toBe('Nothing to sign');
+  // A wallet nobody linked can't sign in.
+  const stranger = await (await browser.newContext()).newPage();
+  await withWallet(stranger, await fakeCip30());
+  await stranger.goto('/signin');
+  await stranger.getByRole('button', { name: 'Sign in with Test wallet' }).click();
+  await expect(stranger.getByText(/No Beluga account uses this wallet/)).toBeVisible();
+
   await buyer.getByRole('button', { name: "Use Beluga's demo wallet instead" }).click();
   await expect(buyer.getByText(/Right now Beluga's demo wallet signs/)).toBeVisible();
+});
+
+test('an invited company can set up with a wallet instead of a fingerprint', async ({
+  browser,
+}) => {
+  const { op, invite } = await parties(browser);
+  await op.request.post('/api/sim/reset', { data: { container: C } });
+  const page = await (await browser.newContext()).newPage();
+  await withWallet(page, await fakeCip30());
+  await page.goto(`/signin?code=${await invite('insurer')}`);
+  await page.getByRole('button', { name: 'Or set up with Test wallet' }).click();
+  await page.waitForURL(/\/insurer/);
+  const { account } = await (await page.request.post('/api/auth', { data: { step: 'me' } })).json();
+  expect(account.role).toBe('insurer');
 });
 
 test("the reefer's own system and a logger file sit beside the sensors as second witnesses", async ({

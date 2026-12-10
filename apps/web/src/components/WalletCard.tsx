@@ -47,7 +47,8 @@ export function WalletCard({ locked }: { locked: boolean }) {
             <span className="hash text-ice" title={wallet.address}>
               {short(wallet.address)}
             </span>
-            . Your wallet asks you before anything is signed.
+            . Your wallet asks you before anything is signed, and you can sign in with it instead of
+            a fingerprint.
           </p>
           {locked ? (
             <p className="text-xs text-slate-400">
