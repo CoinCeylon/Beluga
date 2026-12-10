@@ -1,3 +1,4 @@
+import { DialogProvider } from '@/components/Dialogs';
 import type { Metadata, Viewport } from 'next';
 import {
   Atkinson_Hyperlegible_Mono,
@@ -38,7 +39,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: proofScript }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <DialogProvider>{children}</DialogProvider>
+      </body>
     </html>
   );
 }

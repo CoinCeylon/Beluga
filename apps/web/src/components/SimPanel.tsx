@@ -1,4 +1,5 @@
 'use client';
+import { useDialogs } from '@/components/Dialogs';
 import type { SimControl } from '@/lib/types';
 
 const SCENARIOS: { id: SimControl['scenario']; label: string; hint: string }[] = [
@@ -34,8 +35,15 @@ export function SimPanel({
     });
     onChange(await res.json());
   };
+  const dialogs = useDialogs();
   const reset = async (preset: 'failure' | undefined, question: string) => {
-    if (!confirm(question)) return;
+    const ok = await dialogs.confirm({
+      title: preset === 'failure' ? 'Start a failure voyage?' : 'Start a new voyage?',
+      message: question,
+      confirmLabel: 'Start again',
+      danger: true,
+    });
+    if (!ok) return;
     await fetch('/api/sim/reset', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -95,7 +103,7 @@ export function SimPanel({
         <button
           className="rounded-lg border border-line px-3 py-2 text-xs text-slate-400 hover:border-bad hover:text-bad"
           onClick={() =>
-            reset(undefined, 'Start a new voyage? This clears the demo data for this container.')
+            reset(undefined, 'This clears the demo data for this container. Accounts stay.')
           }
         >
           Start a new voyage
@@ -105,7 +113,7 @@ export function SimPanel({
           onClick={() =>
             reset(
               'failure',
-              'Start a failure voyage? Clears the demo data; the compressor dies at sea on day 4.'
+              'This clears the demo data for this container. The compressor then dies at sea on day 4, so the refund case plays out.'
             )
           }
         >
