@@ -26,3 +26,6 @@ playwright-report/
 typecheck_output.txt
 apps/web/output.txt
 apps/web/tsc_output.txt
+
+# Private notes for the team, kept out of the public repo
+docs/USER-GUIDE.md
