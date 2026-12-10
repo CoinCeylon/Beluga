@@ -1,10 +1,11 @@
 import { authError, requireAccount } from '@/lib/auth';
 import { evidencePack } from '@/lib/evidence';
+import { route } from '@/lib/route';
 import { verifyEvidence } from '@beluga/core';
 
 // GET /api/evidence/MSKU1234567            → download the evidence pack (JSON)
 // GET /api/evidence/MSKU1234567?check=1    → the same checks the offline verifier runs
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     requireAccount(req);
   } catch (e) {
@@ -20,3 +21,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     },
   });
 }
+
+export const GET = route('evidence', handleGET);

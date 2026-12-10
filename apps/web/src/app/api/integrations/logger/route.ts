@@ -1,8 +1,9 @@
 import { authError, AuthError, requireAccount, ROLE_NAME } from '@/lib/auth';
 import { importLogger } from '@/lib/reefer';
+import { route } from '@/lib/route';
 
 // POST text/csv with ?container=...&name=file.csv. Any signed-in company except the insurer can add its logger's file.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const account = requireAccount(req);
     if (account?.role === 'insurer') throw new AuthError('The insurer can only view', 403);
@@ -23,3 +24,5 @@ export async function POST(req: Request) {
     return authError(e) ?? Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }
+
+export const POST = route('integrations/logger', handlePOST);

@@ -34,7 +34,23 @@ example `fix(web): draw 3D node labels in-scene`. Scopes: `web`, `sim`, `core`, 
 pnpm test                                   # core, sim, chain and Midnight circuit tests
 pnpm --filter @beluga/web typecheck        # web type-check
 cd contracts/aiken; aiken check             # validator tests
+pnpm format:check                           # Prettier (CI fails on unformatted files)
+pnpm e2e                                    # browser test of the whole flow (Cardano off)
 ```
+
+## Logging and errors
+
+- Server code logs with `log` from `apps/web/src/lib/log.ts`, never `console.*`. Pass facts as
+  fields: `log.info('escrow locked', { container, tx })`. Keys that look secret (mnemonic, token,
+  signature, cookie, code) are masked automatically, but don't log secrets on purpose.
+- Every API route is wrapped with `route(name, handler)` from `lib/route.ts`. It gives each request
+  an id, logs method, path, status and duration, and turns an unexpected error into a 500 that
+  quotes the request id. Refusals the person can fix stay 400 with a plain message.
+- Shipment events (agreement, handovers, claims, settlement) are written to the `events` table,
+  which is the audit trail, and to the log.
+- `LOG_LEVEL=debug` also shows sensor batches and page polls. Production logs are JSON lines.
+- `GET /api/health` reports database and chain mode for a monitor. Start-up warns about risky
+  configuration (see `lib/env.ts`).
 
 ## Secrets
 

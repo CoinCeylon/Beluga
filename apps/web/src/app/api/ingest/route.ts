@@ -1,7 +1,8 @@
 import { db } from '@/lib/db';
 import { ingest } from '@/lib/ingest';
+import { route } from '@/lib/route';
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await req.json();
   const readings = Array.isArray(body) ? body : (body.readings ?? []);
   const attestations = Array.isArray(body) ? [] : (body.attestations ?? []);
@@ -18,3 +19,5 @@ export async function POST(req: Request) {
   }
   return Response.json(ingest(readings, attestations));
 }
+
+export const POST = route('ingest', handlePOST);

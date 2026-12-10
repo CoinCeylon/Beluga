@@ -12,6 +12,7 @@ import {
 import 'server-only';
 import { chain, chainEnabled, mnemonic, walletInfo } from './chainctx';
 import { db } from './db';
+import { log } from './log';
 import { proofStatus } from './midnight';
 import { containerSnapshot } from './queries';
 import { STAGES, type Role, type StageId } from './roles';
@@ -30,6 +31,7 @@ export const DEFAULT_BANDS = [
 ];
 
 function event(container: string, kind: string, detail: string, node: string | null = null) {
+  log.info(kind, { container, node: node ?? undefined, detail });
   db.prepare(
     'INSERT INTO events (container, ts, kind, node, detail, created_at) VALUES (?,?,?,?,?,?)'
   ).run(container, now(), kind, node, detail, now());
@@ -422,7 +424,7 @@ async function anchorHandover(
         );
         return;
       } catch (e) {
-        console.error(`anchor ${stage} attempt ${attempt} failed:`, (e as Error).message);
+        log.warn('handover anchor failed, retrying', { container, stage, attempt, error: e });
         await new Promise((r) => setTimeout(r, 15000));
       }
     }
@@ -646,7 +648,7 @@ async function anchorClaim(container: string, claim: Claim) {
       container
     );
   } catch (e) {
-    console.error(`claim anchor ${container} failed:`, (e as Error).message);
+    log.error('claim anchor failed', { container, error: e });
   }
 }
 
@@ -661,6 +663,6 @@ function autoRelease(container: string) {
   if (!a?.lock_tx) return;
   releasing.add(container);
   settleEscrow(container, 'auto', 'auto')
-    .catch((e) => console.error(`auto release ${container} failed:`, (e as Error).message))
+    .catch((e) => log.error('automatic release failed', { container, error: e }))
     .finally(() => releasing.delete(container));
 }

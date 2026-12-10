@@ -1,12 +1,13 @@
+import { route } from '@/lib/route';
 import { addSummarySig, pendingSummary } from '@/lib/workflow';
 
 // Nodes poll this, recompute the summary from their own logs, and post a signature if it matches.
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const container = new URL(req.url).searchParams.get('container') ?? '';
   return Response.json(pendingSummary(container));
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const { container, node, signature } = await req.json();
   try {
     addSummarySig(container, node, signature);
@@ -15,3 +16,6 @@ export async function POST(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }
+
+export const GET = route('summary', handleGET);
+export const POST = route('summary', handlePOST);

@@ -104,6 +104,7 @@ export function ensureOperatorInvite() {
     .prepare("SELECT code FROM invites WHERE role='operator' AND used_at IS NULL AND expires_at>?")
     .get(now()) as { code: string } | undefined;
   const code = open?.code ?? createInvite('operator');
+  // Plain console on purpose: the person starting the app must see this code (the logger hides codes).
   console.log(
     `\n  Beluga operator setup code: ${code}\n  Open /signin and enter it to create the operator account.\n`
   );

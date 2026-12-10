@@ -1,5 +1,6 @@
 import { AuthError, authError, requireAccount } from '@/lib/auth';
 import { chainEnabled } from '@/lib/chainctx';
+import { route } from '@/lib/route';
 import { linkWallet, linkedWallet, unlinkWallet, walletNonce } from '@/lib/wallets';
 
 function party(req: Request) {
@@ -9,7 +10,7 @@ function party(req: Request) {
   return account;
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const account = party(req);
     return Response.json({ wallet: linkedWallet(account.id), chainEnabled: chainEnabled() });
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
 }
 
 // POST { step: "nonce" } → { nonce }; { step: "link", address, signature: { signature, key } }; { step: "unlink" }
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const account = party(req);
     const body = (await req.json()) as {
@@ -43,3 +44,6 @@ export async function POST(req: Request) {
     return authError(e) ?? Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }
+
+export const GET = route('wallet', handleGET);
+export const POST = route('wallet', handlePOST);

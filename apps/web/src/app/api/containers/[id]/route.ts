@@ -1,7 +1,8 @@
 import { authError, requireAccount } from '@/lib/auth';
 import { containerSnapshot } from '@/lib/queries';
+import { route } from '@/lib/route';
 
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     requireAccount(req);
   } catch (e) {
@@ -10,3 +11,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   return Response.json(containerSnapshot(id));
 }
+
+export const GET = route('containers', handleGET);

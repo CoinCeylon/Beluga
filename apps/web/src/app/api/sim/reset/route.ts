@@ -1,8 +1,9 @@
 import { authError, requireOperator } from '@/lib/auth';
 import { db, tx } from '@/lib/db';
+import { route } from '@/lib/route';
 
 // Demo only: wipe one container's voyage so the story can be shown again.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     requireOperator(req);
   } catch (e) {
@@ -45,3 +46,5 @@ export async function POST(req: Request) {
   });
   return Response.json({ ok: true, reset: nonce });
 }
+
+export const POST = route('sim/reset', handlePOST);

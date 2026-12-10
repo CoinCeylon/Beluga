@@ -12,12 +12,14 @@ import {
   type Account,
 } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { log } from '@/lib/log';
 import {
   authenticationOptions,
   registrationOptions,
   savePasskey,
   verifyPasskey,
 } from '@/lib/passkey';
+import { route } from '@/lib/route';
 import {
   accountIdForWallet,
   saveWallet,
@@ -32,7 +34,7 @@ import { randomBytes } from 'node:crypto';
 const g = globalThis as unknown as { __pendingEnrol?: Map<string, Account> };
 const pending = (g.__pendingEnrol ??= new Map());
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     step?: string;
     code?: string;
@@ -82,6 +84,7 @@ export async function POST(req: Request) {
           ).run(a.id, a.id);
           throw e;
         }
+        log.info('account set up with a fingerprint', { account: a.id, role: a.role });
         return Response.json(
           { ok: true, role: a.role },
           { headers: { 'set-cookie': startSession(req, a.id) } }
@@ -96,6 +99,7 @@ export async function POST(req: Request) {
       }
       case 'signin': {
         const id = await verifyPasskey(req, `signin:${body.nonce}`, body.response);
+        log.info('signed in with a fingerprint', { account: id });
         return Response.json({ ok: true }, { headers: { 'set-cookie': startSession(req, id) } });
       }
       // Second option beside a fingerprint: a Cardano wallet (CIP-30) signs a one-time message.
@@ -108,6 +112,7 @@ export async function POST(req: Request) {
           throw new Error(
             'No Beluga account uses this wallet yet. Sign in with your fingerprint and link the wallet on the Shipment page, or set up with an invite code.'
           );
+        log.info('signed in with a wallet', { account: id });
         return Response.json({ ok: true }, { headers: { 'set-cookie': startSession(req, id) } });
       }
       case 'wallet-enrol': {
@@ -117,6 +122,7 @@ export async function POST(req: Request) {
         if (other && other !== a.id) throw new Error('Another company already uses this wallet');
         useInvite(body.code!, a);
         saveWallet(a.id, w);
+        log.info('account set up with a wallet', { account: a.id, role: a.role });
         return Response.json(
           { ok: true, role: a.role },
           { headers: { 'set-cookie': startSession(req, a.id) } }
@@ -144,3 +150,5 @@ export async function POST(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }
+
+export const POST = route('auth', handlePOST);
