@@ -3,10 +3,12 @@ import { signInWallet } from '@/lib/cardano';
 import { confirmStep } from '@/lib/fingerprint';
 import type { ProofStatus } from '@/lib/midnight';
 import { PARTIES, type Role } from '@/lib/roles';
+import type { Statement } from '@/lib/settlement';
 import { useCallback, useEffect, useState } from 'react';
 import EvidencePanel from './EvidencePanel';
 import { LoggerUpload } from './LoggerUpload';
 import { MidnightProofs } from './MidnightProofs';
+import { Settlement } from './Settlement';
 import { TermsForm } from './TermsForm';
 import { WalletCard } from './WalletCard';
 
@@ -55,6 +57,7 @@ type Ship = {
     sigs: { node: string }[];
   };
   midnight: ProofStatus | null;
+  statement: Statement | null;
 };
 
 export function Shipment({
@@ -371,10 +374,10 @@ export function Shipment({
         </ol>
       </Card>
 
-      <Card n={4} title="Payment released" done={!!a?.settle_tx}>
+      <Card n={4} title="Inspection and payment" done={!!a?.settle_tx}>
         <MidnightProofs p={s?.midnight} />
-        {a?.settle_tx && a.settle ? (
-          <div className="space-y-2">
+        {a?.settle_tx && a.settle && (
+          <div className="space-y-1">
             <p className="text-3xl num text-ice">
               {a.settle.pct}% <span className="text-base text-slate-400">to the seller</span>
             </p>
@@ -386,8 +389,9 @@ export function Shipment({
               </span>
             </p>
           </div>
-        ) : s?.summary ? (
-          <div className="space-y-2 text-sm">
+        )}
+        {!a?.settle_tx && s?.summary && (
+          <div className="space-y-1 text-sm">
             <p>
               {s.summary.degreeMinutes === 0
                 ? 'The cargo was never too warm.'
@@ -403,18 +407,30 @@ export function Shipment({
               {s.summary.degreeMinutes} degree-minutes, {s.summary.count} readings, signed by
               sensors {s.summary.sigs.map((x) => x.node).join(', ') || 'none yet'}.
             </p>
-            {role === 'buyer' && s.summary.sigs.length >= 2 && a?.lock_tx && (
-              <Btn busy={busy?.startsWith('settle')} onClick={() => act('settle')}>
-                Release payment
-              </Btn>
-            )}
           </div>
-        ) : delivered?.anchor_tx && (role === 'buyer' || role === 'seller') ? (
-          <Btn busy={busy?.startsWith('close')} onClick={() => act('close')}>
-            Close voyage and ask the sensors to confirm
-          </Btn>
+        )}
+        {!a?.settle_tx &&
+          !s?.summary &&
+          delivered?.anchor_tx &&
+          (role === 'buyer' || role === 'seller') && (
+            <Btn busy={busy?.startsWith('close')} onClick={() => act('close')}>
+              Close voyage and ask the sensors to confirm
+            </Btn>
+          )}
+        {s?.statement && (a?.lock_tx || a?.settle_tx) ? (
+          <Settlement
+            st={s.statement}
+            role={role}
+            busy={busy}
+            act={act}
+            canRelease={!!(s.summary && s.summary.sigs.length >= 2 && a?.lock_tx)}
+          />
         ) : (
-          <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>
+          !a?.settle_tx &&
+          !s?.summary &&
+          !delivered?.anchor_tx && (
+            <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>
+          )
         )}
       </Card>
 
