@@ -17,6 +17,7 @@ export interface Snapshot {
     count: number; totalBytes: number;
   };
   events: { id: number; ts: string; kind: string; node: string | null; detail: string }[];
+  reefer: { source: string; ts: string; supply_c: number | null; return_c: number | null; setpoint_c: number | null; alarms: string[] }[];
 }
 
 export interface SimControl {

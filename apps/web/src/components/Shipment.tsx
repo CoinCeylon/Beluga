@@ -7,6 +7,7 @@ import { TermsForm } from "./TermsForm";
 import { fingerprint } from "@/lib/fingerprint";
 import { signInWallet } from "@/lib/cardano";
 import { WalletCard } from "./WalletCard";
+import { LoggerUpload } from "./LoggerUpload";
 import { PARTIES, type Role } from "@/lib/roles";
 
 const TX = "https://preprod.cardanoscan.io/transaction/";
@@ -192,6 +193,7 @@ export function Shipment({ container, role, org }: { container: string; role: Ro
         ) : <p className="text-sm text-slate-400">Opens after delivery is confirmed.</p>}
       </Card>
 
+      {role !== "insurer" && <LoggerUpload container={container} />}
       <EvidencePanel container={container} />
     </main>
   );

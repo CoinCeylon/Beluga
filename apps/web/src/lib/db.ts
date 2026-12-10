@@ -72,6 +72,11 @@ function open() {
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS reefer_telemetry (
+      container TEXT NOT NULL, source TEXT NOT NULL, ts TEXT NOT NULL,
+      supply_c REAL, return_c REAL, setpoint_c REAL, alarms TEXT NOT NULL, lat REAL, lon REAL, received_at TEXT NOT NULL,
+      PRIMARY KEY (container, source, ts)
+    );
     CREATE TABLE IF NOT EXISTS control (
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );

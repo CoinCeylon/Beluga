@@ -1,4 +1,5 @@
 import "server-only";
+import { reeferLatest } from "./reefer";
 import { scoreRisk, FROZEN_SEAFOOD, predictShelfLife, detectAlerts } from "@beluga/core";
 import { db } from "./db";
 import { agreedProduct, riskConfig } from "./terms";
@@ -40,6 +41,7 @@ export function containerSnapshot(container: string, limit = 400) {
     alerts,
     satellite,
     events,
+    reefer: reeferLatest(container),
   };
 }
 

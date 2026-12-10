@@ -59,6 +59,19 @@ async function post(path: string, body: unknown) {
   return res.json();
 }
 
+// Optional stand-in for the reefer unit's own telematics (Carrier, Thermo King, Daikin and others send
+// supply/return air, setpoint and alarms to the carrier's platform). Set BELUGA_REEFER_KEY to feed it.
+const REEFER_KEY = process.env.BELUGA_REEFER_KEY;
+async function postReefer(ts: string, pos: { lat: number; lon: number }, scenario: string) {
+  const ret = Math.round((box.air + (Math.random() - 0.5) * 0.3) * 10) / 10;
+  const alarms = [...(scenario === "compressor_fail" ? ["COMPRESSOR FAULT"] : []), ...(ret > -18 ? ["HIGH TEMP"] : [])];
+  const res = await fetch(`${BASE}/api/integrations/reefer`, {
+    method: "POST", headers: { "content-type": "application/json", "x-beluga-key": REEFER_KEY! },
+    body: JSON.stringify({ container: CONTAINER, source: "reefer-telematics", points: [{ ts, returnC: ret, supplyC: Math.round((ret - 1.6) * 10) / 10, setpointC: -22, alarms, lat: round4(pos.lat), lon: round4(pos.lon) }] }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+}
+
 async function register() {
   await post("/api/nodes", { container: CONTAINER, nodes: pubs });
 }
@@ -163,6 +176,8 @@ async function tick() {
   for (const r of fresh) mqtt?.publish(`cp/${CONTAINER}/${r.node}/reading`, JSON.stringify(r), { qos: 1 });
 
   process.stdout.write(`#${state.seq} ${ts.slice(0, 16)} ${pos.leg.padEnd(32)} air ${fresh.map((r) => `${r.node}:${r.t_air_c}`).join(" ")} ${effective.scenario}${control.fault !== "none" ? ` C:${control.fault}` : ""}${control.offline ? ` OFFLINE(${buffer.readings.length})` : ""}\n`);
+
+  if (REEFER_KEY && !control.offline) postReefer(ts, pos, effective.scenario).catch((e) => warnOnce("reefer", `reefer feed failed: ${(e as Error).message}`));
 
   if (control.offline) {
     // At sea with no link: keep buffering, but send a small signed summary over the (simulated) satellite modem each voyage hour.
