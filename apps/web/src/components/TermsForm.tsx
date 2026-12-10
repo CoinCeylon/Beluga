@@ -8,7 +8,23 @@ export type TermsDraft = {
   amountAda: number;
   bands: Band[];
   deadlineDays: number;
+  incoterm: 'FOB' | 'CFR' | 'CIF' | 'DAP';
+  claimWindowMin: number;
 };
+
+const INCOTERMS: { id: TermsDraft['incoterm']; text: string }[] = [
+  { id: 'CIF', text: 'CIF: seller pays freight and insurance; risk passes on board' },
+  { id: 'CFR', text: 'CFR: seller pays freight; risk passes on board' },
+  { id: 'FOB', text: 'FOB: buyer pays freight; risk passes on board' },
+  { id: 'DAP', text: 'DAP: seller carries the risk until Rotterdam' },
+];
+const WINDOWS: { min: number; text: string }[] = [
+  { min: 10, text: '10 minutes (rehearsal)' },
+  { min: 60, text: '1 hour' },
+  { min: 1440, text: '24 hours' },
+  { min: 2880, text: '48 hours (usual for frozen fish)' },
+  { min: 4320, text: '72 hours' },
+];
 
 export const DEFAULT_TERMS: TermsDraft = {
   product: 'Frozen yellowfin tuna loins',
@@ -20,6 +36,8 @@ export const DEFAULT_TERMS: TermsDraft = {
     { maxDegreeMinutes: 600, sellerPct: 70 },
   ],
   deadlineDays: 30,
+  incoterm: 'CIF',
+  claimWindowMin: 2880,
 };
 
 // A degree-minute is one minute at one degree over the limit; give people a feel for the size.
@@ -103,6 +121,36 @@ export function TermsForm({
             required
           />
         </label>
+        <label className="sm:col-span-2 space-y-1">
+          <span className="text-xs text-slate-400">
+            Incoterm (where the risk passes to the buyer)
+          </span>
+          <select
+            className={input}
+            value={t.incoterm}
+            onChange={(e) => set('incoterm', e.target.value as TermsDraft['incoterm'])}
+          >
+            {INCOTERMS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.text}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs text-slate-400">Buyer's inspection window</span>
+          <select
+            className={input}
+            value={t.claimWindowMin}
+            onChange={(e) => set('claimWindowMin', Number(e.target.value))}
+          >
+            {WINDOWS.map((x) => (
+              <option key={x.min} value={x.min}>
+                {x.text}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="space-y-1">
           <span className="text-xs text-slate-400">Temperature limit</span>
           <p className="rounded-lg border border-line px-3 py-2 text-slate-300">
@@ -160,8 +208,20 @@ export function TermsForm({
           {t.bands[2].sellerPct}%. Worse: 0%.
         </p>
         <p>
-          If nobody settles within {t.deadlineDays} days, the buyer can take the money back {15}{' '}
-          days later.
+          After delivery the buyer has {WINDOWS.find((x) => x.min === t.claimWindowMin)?.text} to
+          inspect the cargo. The buyer can accept and release the payment, or raise a quality claim
+          with a surveyor's report. With no claim, the payment is released automatically.
+        </p>
+        <p>
+          Under {t.incoterm}, a loss{' '}
+          {t.incoterm === 'DAP'
+            ? 'before delivery is the seller’s risk'
+            : 'at sea is the buyer’s risk after loading'}
+          ; the settlement statement shows who carried each warm spell and where to recover it.
+        </p>
+        <p>
+          If nobody settles within {t.deadlineDays} days, the seller can collect what the sensors
+          justify; if the voyage never closes, the buyer can take the money back {15} days later.
         </p>
       </div>
 

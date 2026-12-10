@@ -9,6 +9,7 @@ import {
   createAgreement,
   disputeHandover,
   lockFunds,
+  lodgeClaim,
   requestSummary,
   settleEscrow,
   shipment,
@@ -74,6 +75,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             quantityT: 18,
             bands: DEFAULT_BANDS,
             deadlineDays: 30,
+            incoterm: 'CIF',
+            claimWindowMin: 2880,
             amountAda: body.amountAda ?? 50,
             ...body.terms,
           })
@@ -100,8 +103,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         requestSummary(id);
         break;
       case 'settle':
-        if (role !== 'buyer') throw new Error('The buyer settles before the deadline');
-        sign = await settleEscrow(id, account.id);
+        if (role !== 'buyer') throw new Error('The buyer releases the payment');
+        sign = await settleEscrow(id, account.id, 'buyer');
+        break;
+      case 'collect':
+        if (role !== 'seller') throw new Error('Only the seller collects after the deadline');
+        sign = await settleEscrow(id, account.id, 'seller');
+        break;
+      case 'claim':
+        if (role !== 'buyer') throw new Error('The buyer raises quality claims');
+        await lodgeClaim(id, body.reason ?? '');
         break;
       default:
         throw new Error('Unknown action');

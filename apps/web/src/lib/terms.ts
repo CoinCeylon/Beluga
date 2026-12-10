@@ -6,6 +6,7 @@ import {
 } from '@beluga/core';
 import 'server-only';
 import { db } from './db';
+import { CLAIM_WINDOWS, INCOTERMS, type Incoterm } from './settlement';
 
 /** Risk bands for a container: the agreed payout bands once terms exist, the demo defaults before. */
 export function riskConfig(container: string): RiskConfig {
@@ -28,6 +29,10 @@ export interface TermsInput {
   quantityT: number;
   bands: PayoutBand[];
   deadlineDays: number;
+  /** Where the risk passes from seller to buyer (lib/settlement.ts). */
+  incoterm: Incoterm;
+  /** How long the buyer has after delivery to inspect and raise a quality claim. */
+  claimWindowMin: number;
 }
 
 /** Checks what the seller typed in the agreement wizard; throws a plain message on the first problem. */
@@ -61,5 +66,10 @@ export function validateTerms(t: Partial<TermsInput>): TermsInput {
   const deadlineDays = Math.round(Number(t.deadlineDays));
   if (!(deadlineDays >= 22 && deadlineDays <= 90))
     throw new Error('Deadline must be 22 to 90 days (the voyage takes 21)');
-  return { amountAda, product, quantityT, bands, deadlineDays };
+  const incoterm = String(t.incoterm ?? 'CIF').toUpperCase() as Incoterm;
+  if (!(incoterm in INCOTERMS)) throw new Error('Pick an Incoterm: FOB, CFR, CIF or DAP');
+  const claimWindowMin = Math.round(Number(t.claimWindowMin ?? 2880));
+  if (!(CLAIM_WINDOWS as readonly number[]).includes(claimWindowMin))
+    throw new Error('Pick an inspection window from the list');
+  return { amountAda, product, quantityT, bands, deadlineDays, incoterm, claimWindowMin };
 }

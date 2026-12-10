@@ -178,8 +178,19 @@ test('full shipment: agree, lock, hand over, settle, verify evidence', async ({ 
   await expect(page().getByRole('button', { name: 'Release payment' })).toBeVisible({
     timeout: 30_000,
   });
-  await act('Release payment');
-  await expect(page().getByText('to the seller').first()).toBeVisible();
+  // Settlement: the statement shows the money and the evidence; the buyer may raise a quality claim, then accepts.
+  await expect(page().getByText(/Settlement statement/)).toBeVisible();
+  await expect(page().getByText(/Paid to the seller/)).toBeVisible();
+  await page().getByRole('button', { name: 'Raise a quality claim' }).click();
+  const dlg = page().getByRole('dialog');
+  await dlg.getByRole('textbox').fill('12 cartons soft at the core, survey SGS-RTM-0412');
+  await dlg.getByRole('button', { name: 'Raise the claim' }).click();
+  await expect(page().getByText(/Quality claim raised/)).toBeVisible({ timeout: 10_000 });
+  await page()
+    .getByRole('button', { name: /Accept and release payment/ })
+    .click();
+  await page().getByRole('dialog').getByRole('button', { name: 'Accept and release' }).click();
+  await expect(page().getByText('to the seller').first()).toBeVisible({ timeout: 30_000 });
 
   // Re-checking the whole record reads every signed batch, so give a slow CI runner time.
   await page().getByRole('button', { name: 'Check it now' }).click();

@@ -15,6 +15,7 @@ import { db } from './db';
 import { proofStatus } from './midnight';
 import { containerSnapshot } from './queries';
 import { STAGES, type Role, type StageId } from './roles';
+import { settlementStatement, type Claim } from './settlement';
 import type { TermsInput } from './terms';
 import { holdForSignature, partyWallet, takePending } from './wallets';
 
@@ -102,6 +103,7 @@ export function disputeHandover(container: string, stage: StageId, role: Role, r
 
 export async function shipment(container: string) {
   autoDispute(container);
+  autoRelease(container);
   const a = db.prepare('SELECT * FROM agreements WHERE container=?').get(container) as
     Row | undefined;
   const hs = db
@@ -175,6 +177,7 @@ export async function shipment(container: string) {
       };
     }),
     summary: s ? { ...JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
+    statement: settlementStatement(container),
     midnight: proofStatus(container, a ? Number(JSON.parse(a.terms as string).limitC ?? -18) : -18),
   };
 }
@@ -206,6 +209,8 @@ export async function createAgreement(container: string, input: TermsInput) {
     ownWallet: { buyer: !!buyer?.own, seller: !!seller?.own, forwarder: !!forwarder?.own },
     nodeKeys: nodes.map((n) => n.pubkey as string),
     bands: input.bands,
+    incoterm: input.incoterm,
+    claimWindowMin: input.claimWindowMin,
     deadline: t0 + input.deadlineDays * DAY,
     reclaimAfter: t0 + (input.deadlineDays + 15) * DAY,
   };
@@ -512,7 +517,8 @@ export function addSummarySig(container: string, node: string, signature: string
 /** Returns the settlement transaction, or `{ sign }` when the buyer must sign it in their own wallet first. */
 export async function settleEscrow(
   container: string,
-  accountId: string
+  accountId: string,
+  by: 'buyer' | 'seller' | 'auto' = 'buyer'
 ): Promise<string | { sign: string }> {
   const a = agreementRow(container);
   if (!a.lock_tx) throw new Error('Funds are not locked');
@@ -520,14 +526,21 @@ export async function settleEscrow(
   const p = pendingSummary(container);
   if (!p || p.sigs.length < 2) throw new Error('Need at least 2 node signatures on the summary');
   const terms = JSON.parse(a.terms as string);
+  // The seller can only collect once the contract deadline has passed (the escrow script checks this too).
+  if (by === 'seller' && Date.now() <= Number(terms.deadline))
+    throw new Error(
+      `The seller can collect after the contract deadline, ${new Date(terms.deadline).toDateString()}`
+    );
+  settledBy.set(container, by);
   const { sellerPct } = await chain();
   const pct = sellerPct(terms.bands, p.summary.degreeMinutes);
   if (!chainEnabled() || a.lock_tx === 'offline')
     return finishSettle(container, a, 'offline', pct, false);
   const c = await chain();
   const [buyerDemo, sellerDemo] = await Promise.all([walletInfo('buyer'), walletInfo('seller')]);
+  const signer: 'buyer' | 'seller' = by === 'seller' ? 'seller' : 'buyer';
   const common = {
-    signerRole: 'buyer' as const,
+    signerRole: signer,
     terms,
     escrow: { txHash: a.lock_tx as string, outputIndex: 0 },
     summary: p.summary,
@@ -535,12 +548,13 @@ export async function settleEscrow(
     buyerAddress: terms.payTo?.buyer || buyerDemo!.address,
     sellerAddress: terms.payTo?.seller || sellerDemo!.address,
   };
-  if (terms.ownWallet?.buyer) {
-    const { unsigned } = await c.buildSettle({ ...common, signerAddress: terms.payTo.buyer });
+  if (terms.ownWallet?.[signer]) {
+    if (by === 'auto') throw new Error("The buyer's own wallet must sign the release");
+    const { unsigned } = await c.buildSettle({ ...common, signerAddress: terms.payTo[signer] });
     holdForSignature(container, { kind: 'settle', accountId, unsigned, meta: { pct } });
     return { sign: unsigned };
   }
-  const res = await c.settle({ ...common, signerWords: mnemonic('buyer')! });
+  const res = await c.settle({ ...common, signerWords: mnemonic(signer)! });
   return finishSettle(container, a, res.txHash, pct, false);
 }
 
@@ -566,10 +580,87 @@ function finishSettle(container: string, a: Row, tx: string, pct: number, own: b
   const note = disputes.length
     ? ` Settled on the node evidence; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(', ')}.`
     : '';
+  const by = settledBy.get(container) ?? 'buyer';
+  settledBy.delete(container);
+  const why =
+    by === 'auto'
+      ? ' automatically: the inspection window ended with no claim, as the buyer agreed in the terms'
+      : by === 'seller'
+        ? ' by the seller after the contract deadline'
+        : own
+          ? " by the buyer's own wallet"
+          : ' by the buyer, who accepted the cargo';
   event(
     container,
     'escrow_settled',
-    `Payment released${own ? " by the buyer's own wallet" : ''}: ${pct}% (${settle.seller_ada} test ADA) to the seller, ${settle.buyer_ada} test ADA back to the buyer.${note}`
+    `Payment released${why}: ${pct}% (${settle.seller_ada} test ADA) to the seller, ${settle.buyer_ada} test ADA back to the buyer.${note}`
   );
   return tx;
+}
+
+const settledBy = new Map<string, 'buyer' | 'seller' | 'auto'>();
+
+/**
+ * The buyer raises a quality claim during the inspection window, for example after a surveyor found damage the
+ * sensors can't see. It holds the automatic release, is recorded on Cardano, and goes to the seller and insurer.
+ */
+export async function lodgeClaim(container: string, reason: string) {
+  const st = settlementStatement(container);
+  if (!st) throw new Error('No agreement yet');
+  if (!st.window.deliveredAt) throw new Error('A claim can be raised once the cargo is delivered');
+  if (st.status === 'released') throw new Error('The payment is already released');
+  if (st.claim) throw new Error('A claim is already open');
+  if (st.window.endsAt && Date.now() > Date.parse(st.window.endsAt))
+    throw new Error('The inspection window has ended, so a claim can no longer be raised here');
+  const text = reason.trim().slice(0, 300);
+  if (text.length < 10)
+    throw new Error('Describe the problem, and give the surveyor report number');
+  const claim: Claim = {
+    at: now(),
+    reason: text,
+    hash: blake2b256Hex(new TextEncoder().encode(text)),
+    anchor_tx: chainEnabled() ? null : 'offline',
+  };
+  db.prepare('UPDATE agreements SET claim_json=? WHERE container=? AND claim_json IS NULL').run(
+    JSON.stringify(claim),
+    container
+  );
+  event(
+    container,
+    'quality_claim',
+    `Buyer raised a quality claim: "${text}". The automatic release is on hold; the claim file goes to the seller and the insurer.`
+  );
+  if (chainEnabled()) void anchorClaim(container, claim);
+}
+
+async function anchorClaim(container: string, claim: Claim) {
+  try {
+    const c = await chain();
+    const { txHash } = await c.anchor(mnemonic('buyer')!, {
+      action: 'claim',
+      container,
+      claim_hash: claim.hash,
+    });
+    db.prepare('UPDATE agreements SET claim_json=? WHERE container=?').run(
+      JSON.stringify({ ...claim, anchor_tx: txHash }),
+      container
+    );
+  } catch (e) {
+    console.error(`claim anchor ${container} failed:`, (e as Error).message);
+  }
+}
+
+const releasing = new Set<string>();
+/** Inspection window over, no claim, sensors signed: release as the buyer agreed (demo-wallet buyers only). */
+function autoRelease(container: string) {
+  const st = settlementStatement(container);
+  if (!st || st.status !== 'window-ended' || !st.window.autoRelease || releasing.has(container))
+    return;
+  const a = db.prepare('SELECT lock_tx FROM agreements WHERE container=?').get(container) as
+    Row | undefined;
+  if (!a?.lock_tx) return;
+  releasing.add(container);
+  settleEscrow(container, 'auto', 'auto')
+    .catch((e) => console.error(`auto release ${container} failed:`, (e as Error).message))
+    .finally(() => releasing.delete(container));
 }

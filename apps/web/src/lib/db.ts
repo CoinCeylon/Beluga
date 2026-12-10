@@ -103,6 +103,12 @@ function open() {
       /* already there */
     }
   }
+  // The buyer's quality claim during the inspection window (see lib/settlement.ts).
+  try {
+    db.exec('ALTER TABLE agreements ADD COLUMN claim_json TEXT');
+  } catch {
+    /* already there */
+  }
   return db;
 }
 
