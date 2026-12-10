@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/.next
+**/data
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+test-results
+playwright-report
+contracts/aiken/build
+contracts/midnight/src/managed/*/keys
+cloudflared
+cloudflared.exe

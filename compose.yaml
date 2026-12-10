@@ -1,0 +1,58 @@
+# Free always-on hosting: web app + simulator + HTTPS on one small VM.
+# Start: docker compose up -d --build   (full steps in docs/HOSTING.md)
+# Needs a .env next to this file with DOMAIN set; secrets stay in that file, never in git.
+# Keep logs small: the VM disk is only a few GB and the sim logs every tick.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  web:
+    build: .
+    image: beluga:latest
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      BELUGA_DATA: /data
+      LOG_FORMAT: json
+    volumes:
+      - beluga-data:/data
+
+  sim:
+    image: beluga:latest
+    pull_policy: never
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [web]
+    env_file: .env
+    environment:
+      INGEST_URL: http://web:3000/api/ingest
+      SIM_DATA: /sim-data
+    volumes:
+      - sim-data:/sim-data
+    command: ['pnpm', 'sim']
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [web]
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, see docs/HOSTING.md}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  beluga-data:
+  sim-data:
+  caddy-data:
+  caddy-config:
