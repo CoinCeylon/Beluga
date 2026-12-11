@@ -1,0 +1,6 @@
+# Caddy gets and renews a free Let's Encrypt certificate for DOMAIN on its own.
+# HTTPS is required: passkeys and wallet sign-in do not work over plain http.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

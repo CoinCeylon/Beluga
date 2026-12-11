@@ -147,6 +147,10 @@ As the operator, use the **Demo control** panel to open the door, fail the compr
 or kill a node, or lose signal at sea. Scripts that drive the demo (`pnpm field-tests`,
 `pnpm prove --post`) need `BELUGA_OPERATOR_TOKEN` set to the same value as the app's `.env`.
 
+**Always-on hosting.** To give judges a link that works when the laptop is off, run the app, the
+simulator and HTTPS on one free VM with `docker compose up -d --build`. Step by step (Azure for
+Students, no card needed): [docs/HOSTING.md](docs/HOSTING.md).
+
 Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with
 `MQTT_URL=mqtt://localhost:1883`.
 
@@ -249,6 +253,7 @@ time-temperature tolerance approach for frozen food). HQL values are demo figure
 | Testnet only                | Cardano Preprod and Midnight Preview; no mainnet keys or funds anywhere                                                                            |
 | No secrets in the repo      | Demo wallets live in the git-ignored `.env` (template: [.env.example](.env.example)). `pnpm check:secrets` scans every tracked file and runs in CI |
 | README                      | This file                                                                                                                                          |
+| Live demo                   | _Hosted link added after deploy_ ([docs/HOSTING.md](docs/HOSTING.md))                                                                              |
 | Demo video (2 to 4 minutes) | _Link added after recording_                                                                                                                       |
 | Adoption brief              | [docs/ADOPTION.md](docs/ADOPTION.md)                                                                                                               |
 
