@@ -7,6 +7,7 @@ import type { Statement } from '@/lib/settlement';
 import { useCallback, useEffect, useState } from 'react';
 import EvidencePanel from './EvidencePanel';
 import { LoggerUpload } from './LoggerUpload';
+import { ManualReadings, type ManualReading } from './ManualReadings';
 import { MidnightProofs } from './MidnightProofs';
 import { Settlement } from './Settlement';
 import { TermsForm } from './TermsForm';
@@ -72,6 +73,7 @@ type Ship = {
     strength: string;
     rows: number | null;
   };
+  manual: ManualReading[];
   midnight: ProofStatus | null;
   statement: Statement | null;
 };
@@ -485,6 +487,15 @@ export function Shipment({
         )}
       </Card>
 
+      {s && role !== 'insurer' && (
+        <ManualReadings
+          role={role}
+          readings={s.manual ?? []}
+          decides={s.witness?.level === 0}
+          busy={busy}
+          act={act}
+        />
+      )}
       {role !== 'insurer' && <LoggerUpload container={container} />}
       <EvidencePanel container={container} />
     </main>

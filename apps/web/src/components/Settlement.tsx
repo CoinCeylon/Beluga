@@ -96,7 +96,11 @@ export function Settlement({
         </table>
         <p className="border-t border-line px-3 py-2 text-xs text-slate-400">
           Evidence: {st.degreeMinutes} degree-minutes too warm, so the band is {st.bandText}.
-          {st.final ? ' Signed by the sensors.' : ''}
+          {st.final
+            ? st.signedBy.includes('bridge')
+              ? ` Signed by Beluga's bridge, confirmed by the ${st.signedBy.filter((x) => x !== 'bridge').join(' and the ')}.`
+              : ' Signed by the sensors.'
+            : ''}
         </p>
       </div>
 

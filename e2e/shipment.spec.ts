@@ -275,6 +275,66 @@ test("level 2: the reefer's own telematics decides the payout, confirmed by the 
   await expect(page().locator('main li .text-bad')).toHaveCount(0);
 });
 
+test('level 0: manual readings count only once another company countersigns them', async ({
+  browser,
+}) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post('/api/sim/reset', { data: { container: C } });
+  await control(op, { speed: 240 });
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+  const { role, act, page } = actor(pages);
+  const handover = (label: string) => act('Confirm', (p) => p.locator('li', { hasText: label }));
+  const addReading = async (t: string) => {
+    await page().getByLabel('Display reads (°C)').fill(t);
+    await act(/Add reading/);
+  };
+
+  await role('Seller');
+  await page()
+    .getByLabel('Which record decides the payout')
+    .selectOption({ label: 'Level 0: manual readings' });
+  await act(/Propose terms/);
+  await role('Freight forwarder');
+  await act('Sign terms');
+  await addReading('-21.5');
+  await addReading('-14');
+  await addReading('-21');
+  // The forwarder can't countersign its own reading.
+  await expect(page().getByRole('button', { name: /Countersign/ })).toHaveCount(0);
+  await role('Buyer');
+  await act('Sign terms');
+  await act(/Countersign/);
+  await act(/Countersign/);
+  await act(/Countersign/);
+  await expect(page().getByText('✓ counts')).toHaveCount(3);
+  await act(/Lock \d+ test ADA/);
+
+  await role('Seller');
+  await page().getByLabel('Container seal number').fill('MLCN4471203');
+  await handover('Packed and sealed');
+  await role('Freight forwarder');
+  await handover('Packed and sealed');
+  await handover('Loaded on vessel');
+  await expect
+    .poll(async () => (await snapshot(op)).readings.at(-1)?.ts ?? '', {
+      timeout: 120_000,
+      intervals: [2000],
+    })
+    .toMatch(/^2026-12-2[2-9]/);
+  await handover('Delivered to buyer');
+  await role('Buyer');
+  await handover('Delivered to buyer');
+  await act(/Close voyage and sum up the manual readings record/);
+  await act(/confirm the summary/);
+  // The -14 °C reading put the cargo over the limit, so the agreed record says it was too warm.
+  await expect(page().getByText(/too warm for a while/)).toBeVisible();
+  await page().getByRole('button', { name: 'Check it now' }).click();
+  await expect(page().getByText('Voyage summary matches the agreed record')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page().locator('main li .text-bad')).toHaveCount(0);
+});
+
 test('a refused handover is marked disputed and custody moves on', async ({ browser }) => {
   const { op, pages } = await parties(browser);
   await op.request.post('/api/sim/reset', { data: { container: C } });
