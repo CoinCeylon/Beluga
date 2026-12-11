@@ -263,7 +263,9 @@ test("level 2: the reefer's own telematics decides the payout, confirmed by the 
     .getByRole('button', { name: /Accept and release payment/ })
     .click();
   await page().getByRole('dialog').getByRole('button', { name: 'Accept and release' }).click();
-  await expect(page().getByText(/signed by bridge, forwarder/)).toBeVisible({ timeout: 30_000 });
+  await expect(page().getByText('to the seller').first()).toBeVisible({ timeout: 30_000 });
+  // Proof details are folded away by default; the signers are the bridge and the forwarder, not the sensors.
+  await expect(page().getByText(/signed by bridge, forwarder/)).toBeAttached();
 
   // The evidence check recomputes the summary from the reefer feed and checks the agreed keys.
   await page().getByRole('button', { name: 'Check it now' }).click();
