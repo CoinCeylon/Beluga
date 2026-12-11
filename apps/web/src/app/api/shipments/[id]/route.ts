@@ -7,6 +7,7 @@ import { accountIdForWallet, verifyWalletProof, type WalletProof } from '@/lib/w
 import {
   DEFAULT_BANDS,
   confirmHandover,
+  confirmWitnessSummary,
   createAgreement,
   disputeHandover,
   lockFunds,
@@ -102,6 +103,11 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
         if (role !== 'buyer' && role !== 'seller')
           throw new Error('Buyer or seller closes the voyage');
         requestSummary(id);
+        break;
+      case 'confirm-summary':
+        if (role !== 'buyer' && role !== 'forwarder')
+          throw new Error('The forwarder or the buyer confirms the voyage summary');
+        confirmWitnessSummary(id, role);
         break;
       case 'settle':
         if (role !== 'buyer') throw new Error('The buyer releases the payment');

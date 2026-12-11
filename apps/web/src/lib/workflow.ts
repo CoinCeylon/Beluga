@@ -1,13 +1,16 @@
 import type { Role as ChainRole } from '@beluga/chain';
 import {
   VOYAGE_DAYS,
+  WITNESS_LEVELS,
   blake2b256Hex,
   canonicalBytes,
   summaryMessage,
   verifyHex,
   voyageSummary,
+  witnessSummary,
   type NodeId,
   type VoyageSummary,
+  type WitnessLevel,
 } from '@beluga/core';
 import 'server-only';
 import { chain, chainEnabled, mnemonic, walletInfo } from './chainctx';
@@ -19,6 +22,7 @@ import { STAGES, type Role, type StageId } from './roles';
 import { settlementStatement, type Claim } from './settlement';
 import type { TermsInput } from './terms';
 import { holdForSignature, partyWallet, takePending } from './wallets';
+import { signAsWitness, witnessKeys, witnessRows } from './witness';
 
 type Row = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -179,6 +183,14 @@ export async function shipment(container: string) {
       };
     }),
     summary: s ? { ...JSON.parse(s.summary as string), sigs: JSON.parse(s.sigs as string) } : null,
+    witness: (() => {
+      const level = witnessLevelOf(container);
+      return {
+        level,
+        ...WITNESS_LEVELS[level],
+        rows: level < 3 ? witnessRows(container, level).length : null,
+      };
+    })(),
     statement: settlementStatement(container),
     midnight: proofStatus(container, a ? Number(JSON.parse(a.terms as string).limitC ?? -18) : -18),
   };
@@ -187,10 +199,11 @@ export async function shipment(container: string) {
 export async function createAgreement(container: string, input: TermsInput) {
   if (db.prepare('SELECT 1 FROM agreements WHERE container=?').get(container))
     throw new Error('Agreement already exists');
+  const level = input.witnessLevel;
   const nodes = db
     .prepare('SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node')
     .all(container) as Row[];
-  if (nodes.length !== 3)
+  if (level === 3 && nodes.length !== 3)
     throw new Error("Start the container's nodes first, so their keys go into the terms");
   const [buyer, seller, forwarder] = await Promise.all([
     partyWallet('buyer'),
@@ -209,7 +222,10 @@ export async function createAgreement(container: string, input: TermsInput) {
     // Fixed when the terms are made, so changing a wallet later can't redirect the payment.
     payTo: { buyer: buyer?.address ?? '', seller: seller?.address ?? '' },
     ownWallet: { buyer: !!buyer?.own, seller: !!seller?.own, forwarder: !!forwarder?.own },
-    nodeKeys: nodes.map((n) => n.pubkey as string),
+    // The record that decides the payout (the witness ladder) and the three keys the escrow will accept, any two
+    // of which must sign the voyage summary: the sensors at level 3; the bridge, forwarder and buyer below it.
+    witnessLevel: level,
+    nodeKeys: level === 3 ? nodes.map((n) => n.pubkey as string) : witnessKeys(),
     bands: input.bands,
     incoterm: input.incoterm,
     claimWindowMin: input.claimWindowMin,
@@ -222,8 +238,16 @@ export async function createAgreement(container: string, input: TermsInput) {
   event(
     container,
     'agreement',
-    'Seller proposed the shipment terms and confirmed with fingerprint.'
+    `Seller proposed the shipment terms and confirmed with fingerprint. The payout follows: ${WITNESS_LEVELS[level].name} (level ${level}).`
   );
+}
+
+/** Which record decides the payout for this container (level 3, the sensors, when there are no terms yet). */
+export function witnessLevelOf(container: string): WitnessLevel {
+  const a = db.prepare('SELECT terms FROM agreements WHERE container=?').get(container) as
+    { terms: string } | undefined;
+  const l = a ? JSON.parse(a.terms).witnessLevel : undefined;
+  return l === 0 || l === 1 || l === 2 ? l : 3;
 }
 
 export function signAgreement(container: string, role: 'forwarder' | 'buyer') {
@@ -455,6 +479,8 @@ export function computeSummary(container: string, upToSeq: number): VoyageSummar
 }
 
 export function requestSummary(container: string) {
+  const level = witnessLevelOf(container);
+  if (level < 3) return requestWitnessSummary(container, level);
   // Cover only complete time steps (all three nodes reported, or the step is older than the latest).
   const top = db.prepare('SELECT MAX(seq) AS m FROM readings WHERE container=?').get(container) as {
     m: number | null;
@@ -472,17 +498,70 @@ export function requestSummary(container: string) {
   return s;
 }
 
+/**
+ * Levels 0 to 2: the summary is computed from the agreed record (reefer feed, logger file or countersigned manual
+ * readings). The bridge signs what it computed; the forwarder and the buyer each confirm it with a fingerprint.
+ */
+function requestWitnessSummary(container: string, level: WitnessLevel) {
+  const rows = witnessRows(container, level);
+  if (rows.length < 2)
+    throw new Error(
+      level === 0
+        ? 'Add at least two countersigned manual readings first'
+        : level === 1
+          ? 'Upload the data logger file first'
+          : 'No reefer telematics received yet for this container'
+    );
+  const s = witnessSummary(container, rows);
+  const sig = signAsWitness('bridge', s);
+  db.prepare(
+    'INSERT INTO summaries (container, summary, sigs, created_at) VALUES (?,?,?,?) ON CONFLICT(container) DO UPDATE SET summary=excluded.summary, sigs=excluded.sigs, created_at=excluded.created_at'
+  ).run(
+    container,
+    JSON.stringify({ ...s, upToSeq: -1, upToTs: rows.at(-1)!.ts }),
+    JSON.stringify([sig]),
+    now()
+  );
+  event(
+    container,
+    'summary_requested',
+    `Voyage closed. The ${WITNESS_LEVELS[level].name.toLowerCase()} record gives ${s.degreeMinutes} degree-minutes too warm over ${s.count} readings. Beluga's bridge signed it; the forwarder or the buyer confirms it next.`
+  );
+  return s;
+}
+
+/** Levels 0 to 2: the forwarder or the buyer confirms the summary (fingerprint), which adds their signature. */
+export function confirmWitnessSummary(container: string, role: 'forwarder' | 'buyer') {
+  if (witnessLevelOf(container) === 3)
+    throw new Error('At level 3 the sensors sign the summary, not the companies');
+  const p = pendingSummary(container);
+  if (!p) throw new Error('Close the voyage first');
+  if (p.sigs.some((x) => x.node === role)) throw new Error('You already confirmed it');
+  p.sigs.push(signAsWitness(role, p.summary) as (typeof p.sigs)[number]);
+  db.prepare('UPDATE summaries SET sigs=? WHERE container=?').run(
+    JSON.stringify(p.sigs),
+    container
+  );
+  event(
+    container,
+    'summary_signed',
+    `The ${role} checked the voyage summary (${p.summary.degreeMinutes} degree-minutes too warm) and confirmed it with fingerprint.`
+  );
+}
+
 export function pendingSummary(container: string) {
   const s = db.prepare('SELECT summary, sigs FROM summaries WHERE container=?').get(container) as
     Row | undefined;
   if (!s) return null;
-  const { upToSeq, ...summary } = JSON.parse(s.summary as string) as VoyageSummary & {
+  const { upToSeq, upToTs, ...summary } = JSON.parse(s.summary as string) as VoyageSummary & {
     upToSeq: number;
+    upToTs?: string;
   };
   return s
     ? {
         summary,
         upToSeq,
+        upToTs: upToTs ?? null,
         sigs: JSON.parse(s.sigs as string) as {
           node: string;
           keyIndex: number;
@@ -495,6 +574,8 @@ export function pendingSummary(container: string) {
 export function addSummarySig(container: string, node: string, signature: string) {
   const p = pendingSummary(container);
   if (!p) throw new Error('No summary pending');
+  // Below level 3 the sensors are only a second witness: their signatures are not what the escrow checks.
+  if (witnessLevelOf(container) < 3) return;
   const nodes = db
     .prepare('SELECT node, pubkey FROM nodes WHERE container=? ORDER BY node')
     .all(container) as Row[];
@@ -526,7 +607,12 @@ export async function settleEscrow(
   if (!a.lock_tx) throw new Error('Funds are not locked');
   if (a.settle_tx) throw new Error('Already settled');
   const p = pendingSummary(container);
-  if (!p || p.sigs.length < 2) throw new Error('Need at least 2 node signatures on the summary');
+  if (!p || new Set(p.sigs.map((s) => s.keyIndex)).size < 2)
+    throw new Error(
+      witnessLevelOf(container) < 3
+        ? 'The forwarder or the buyer must confirm the voyage summary first'
+        : 'Need at least 2 node signatures on the summary'
+    );
   const terms = JSON.parse(a.terms as string);
   // The seller can only collect once the contract deadline has passed (the escrow script checks this too).
   if (by === 'seller' && Date.now() <= Number(terms.deadline))
@@ -568,6 +654,8 @@ function finishSettle(container: string, a: Row, tx: string, pct: number, own: b
     seller_ada: (amount * pct) / 100 / 1e6,
     buyer_ada: (amount * (100 - pct)) / 100 / 1e6,
     nodes: p.sigs.map((s) => s.node).join(''),
+    signers: p.sigs.map((s) => s.node),
+    witnessLevel: witnessLevelOf(container),
   };
   db.prepare('UPDATE agreements SET settle_tx=?, settle_json=? WHERE container=?').run(
     tx,
@@ -580,7 +668,7 @@ function finishSettle(container: string, a: Row, tx: string, pct: number, own: b
     )
     .all(container) as Row[];
   const note = disputes.length
-    ? ` Settled on the node evidence; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(', ')}.`
+    ? ` Settled on the agreed record; disputed: ${disputes.map((d) => `${STAGES.find((x) => x.id === d.stage)?.label} (by the ${d.disputed_by})`).join(', ')}.`
     : '';
   const by = settledBy.get(container) ?? 'buyer';
   settledBy.delete(container);

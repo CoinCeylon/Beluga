@@ -11,3 +11,4 @@ export * from './route.ts';
 export * from './satellite.ts';
 export * from './shelflife.ts';
 export * from './summary.ts';
+export * from './witness.ts';

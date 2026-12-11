@@ -1,4 +1,4 @@
-import { FROZEN_SEAFOOD, scoreRisk, verifyEvidence } from '@beluga/core';
+import { FROZEN_SEAFOOD, scoreRisk, verifyEvidence, type WitnessLevel } from '@beluga/core';
 import 'server-only';
 import { db } from './db';
 import { evidencePack } from './evidence';
@@ -90,7 +90,7 @@ export function claimFile(container: string) {
     .all(container) as Row[];
   const a = db
     .prepare(
-      'SELECT amount_lovelace, lock_tx, settle_tx, settle_json FROM agreements WHERE container=?'
+      'SELECT amount_lovelace, lock_tx, settle_tx, settle_json, terms FROM agreements WHERE container=?'
     )
     .get(container) as Row | undefined;
   const checks = verifyEvidence(evidencePack(container));
@@ -126,6 +126,9 @@ export function claimFile(container: string) {
           lockTx: a.lock_tx as string | null,
           settleTx: a.settle_tx as string | null,
           settle: a.settle_json ? JSON.parse(a.settle_json as string) : null,
+          witnessLevel: ((l) => (l === 0 || l === 1 || l === 2 ? l : 3))(
+            JSON.parse(String(a.terms ?? '{}')).witnessLevel
+          ) as WitnessLevel,
         }
       : null,
     evidence: checks,

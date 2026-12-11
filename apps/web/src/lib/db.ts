@@ -77,6 +77,14 @@ function open() {
       supply_c REAL, return_c REAL, setpoint_c REAL, alarms TEXT NOT NULL, lat REAL, lon REAL, received_at TEXT NOT NULL,
       PRIMARY KEY (container, source, ts)
     );
+    CREATE TABLE IF NOT EXISTS witness_keys (
+      name TEXT PRIMARY KEY, secret TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS manual_readings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, container TEXT NOT NULL, ts TEXT NOT NULL, temp_c REAL NOT NULL,
+      note TEXT, by_role TEXT NOT NULL, by_account TEXT NOT NULL, created_at TEXT NOT NULL,
+      countersigned_by TEXT, countersigned_at TEXT
+    );
     CREATE TABLE IF NOT EXISTS control (
       container TEXT PRIMARY KEY, json TEXT NOT NULL
     );

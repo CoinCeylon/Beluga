@@ -4,6 +4,7 @@ import { requireAccountPage } from '@/lib/auth';
 import { claimFile } from '@/lib/claims';
 import { proofStatus } from '@/lib/midnight';
 import { localTime, TZ_LABEL } from '@/lib/time';
+import { WITNESS_LEVELS } from '@beluga/core';
 
 export const metadata = { title: 'Beluga · insurer view' };
 export const dynamic = 'force-dynamic';
@@ -189,6 +190,13 @@ export default async function Insurer({
           ) : (
             <>
               <p>
+                The payout follows{' '}
+                <b>
+                  level {f.escrow.witnessLevel}, {WITNESS_LEVELS[f.escrow.witnessLevel].name}
+                </b>
+                : you trust {WITNESS_LEVELS[f.escrow.witnessLevel].trust}.
+              </p>
+              <p>
                 {f.escrow.amountAda} test ADA was locked until delivery.{' '}
                 <span className="proof">
                   Lock <Tx tx={f.escrow.lockTx} />, release <Tx tx={f.escrow.settleTx} />.
@@ -198,7 +206,13 @@ export default async function Insurer({
                 <p>
                   Paid {f.escrow.settle.pct}% to the seller ({f.escrow.settle.seller_ada} test ADA)
                   and {f.escrow.settle.buyer_ada} test ADA back to the buyer, by the agreed terms.{' '}
-                  <span className="proof">Summary signed by sensors {f.escrow.settle.nodes}.</span>
+                  <span className="proof">
+                    Summary signed by{' '}
+                    {f.escrow.witnessLevel < 3 && f.escrow.settle.signers
+                      ? f.escrow.settle.signers.join(', ')
+                      : `sensors ${f.escrow.settle.nodes}`}
+                    .
+                  </span>
                 </p>
               ) : (
                 <p className="text-slate-400">Not released yet.</p>

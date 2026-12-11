@@ -212,6 +212,69 @@ test('full shipment: agree, lock, hand over, settle, verify evidence', async ({ 
   ).toBeVisible();
 });
 
+test("level 2: the reefer's own telematics decides the payout, confirmed by the forwarder", async ({
+  browser,
+}) => {
+  const { op, pages } = await parties(browser);
+  await op.request.post('/api/sim/reset', { data: { container: C } });
+  await control(op, { speed: 240 });
+  await expect.poll(async () => (await snapshot(op)).perNode.length, { timeout: 30_000 }).toBe(3);
+  const { role, act, page } = actor(pages);
+  const handover = (label: string) => act('Confirm', (p) => p.locator('li', { hasText: label }));
+
+  await role('Seller');
+  await page()
+    .getByLabel('Which record decides the payout')
+    .selectOption({ label: "Level 2: the reefer unit's telematics" });
+  await act(/Propose terms/);
+  await expect(page().getByText(/The payout follows the reefer telematics record/)).toBeVisible();
+  await role('Freight forwarder');
+  await act('Sign terms');
+  await role('Buyer');
+  await act('Sign terms');
+  await act(/Lock \d+ test ADA/);
+
+  await role('Seller');
+  await page().getByLabel('Container seal number').fill('MLCN4471203');
+  await handover('Packed and sealed');
+  await role('Freight forwarder');
+  await handover('Packed and sealed');
+  await handover('Loaded on vessel');
+  await expect
+    .poll(async () => (await snapshot(op)).readings.at(-1)?.ts ?? '', {
+      timeout: 120_000,
+      intervals: [2000],
+    })
+    .toMatch(/^2026-12-2[2-9]/);
+  await handover('Delivered to buyer');
+  await role('Buyer');
+  await handover('Delivered to buyer');
+  await act(/Close voyage and sum up the reefer telematics record/);
+  // Only Beluga's bridge has signed: the payment can't be released yet, and the sensors are not asked.
+  await expect(page().getByText(/bridge signed the summary/)).toBeVisible();
+  await expect(page().getByRole('button', { name: 'Release payment' })).toHaveCount(0);
+  await role('Freight forwarder');
+  await act(/confirm the summary/);
+  await role('Buyer');
+  await expect(page().getByRole('button', { name: 'Release payment' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page()
+    .getByRole('button', { name: /Accept and release payment/ })
+    .click();
+  await page().getByRole('dialog').getByRole('button', { name: 'Accept and release' }).click();
+  await expect(page().getByText('to the seller').first()).toBeVisible({ timeout: 30_000 });
+  // Proof details are folded away by default; the signers are the bridge and the forwarder, not the sensors.
+  await expect(page().getByText(/signed by bridge, forwarder/)).toBeAttached();
+
+  // The evidence check recomputes the summary from the reefer feed and checks the agreed keys.
+  await page().getByRole('button', { name: 'Check it now' }).click();
+  await expect(page().getByText('Voyage summary matches the agreed record')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page().locator('main li .text-bad')).toHaveCount(0);
+});
+
 test('a refused handover is marked disputed and custody moves on', async ({ browser }) => {
   const { op, pages } = await parties(browser);
   await op.request.post('/api/sim/reset', { data: { container: C } });

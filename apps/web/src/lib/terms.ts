@@ -1,8 +1,10 @@
 import {
   FROZEN_SEAFOOD,
+  isWitnessLevel,
   riskConfigFromBands,
   type PayoutBand,
   type RiskConfig,
+  type WitnessLevel,
 } from '@beluga/core';
 import 'server-only';
 import { db } from './db';
@@ -33,6 +35,8 @@ export interface TermsInput {
   incoterm: Incoterm;
   /** How long the buyer has after delivery to inspect and raise a quality claim. */
   claimWindowMin: number;
+  /** Which record decides the payout: 0 manual, 1 USB logger, 2 reefer telematics, 3 Beluga sensors. */
+  witnessLevel: WitnessLevel;
 }
 
 /** Checks what the seller typed in the agreement wizard; throws a plain message on the first problem. */
@@ -71,5 +75,17 @@ export function validateTerms(t: Partial<TermsInput>): TermsInput {
   const claimWindowMin = Math.round(Number(t.claimWindowMin ?? 2880));
   if (!(CLAIM_WINDOWS as readonly number[]).includes(claimWindowMin))
     throw new Error('Pick an inspection window from the list');
-  return { amountAda, product, quantityT, bands, deadlineDays, incoterm, claimWindowMin };
+  const witnessLevel = Number(t.witnessLevel ?? 3);
+  if (!isWitnessLevel(witnessLevel))
+    throw new Error('Pick which record decides the payout (level 0 to 3)');
+  return {
+    amountAda,
+    product,
+    quantityT,
+    bands,
+    deadlineDays,
+    incoterm,
+    claimWindowMin,
+    witnessLevel,
+  };
 }
