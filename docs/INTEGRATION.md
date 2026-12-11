@@ -16,8 +16,28 @@ accept, and they don't move money. Beluga adds three things on top:
    the terms everyone signed, based on the sensors' signed summary.
 
 The reefer's own data then becomes a **second witness**: shown next to the three sensors, kept in
-the evidence file, and compared with them. It never votes, because Beluga can't check who produced
-it.
+the evidence file, and compared with them. It never votes with the sensors, because Beluga can't
+check who produced it.
+
+## The witness ladder: which record decides the payout
+
+A shipment without Beluga's sensors can still be settled. When the seller proposes terms, they pick
+the record that decides the payout:
+
+| Level | Record                                                        | You trust                              |
+| ----- | ------------------------------------------------------------- | -------------------------------------- |
+| 0     | Manual readings from the reefer display, countersigned        | the crew and the countersigning company |
+| 1     | USB data logger file, hashed on upload                        | whoever handled the logger             |
+| 2     | The reefer unit's telematics (section 1 below)                | the carrier's platform                 |
+| 3     | Beluga's three signed sensors, 2 of 3 agreeing                | no single party                        |
+
+At levels 0 to 2 the three keys written into the escrow are Beluga's integration bridge, the
+forwarder and the buyer. When the voyage closes, the bridge signs the summary it computed from the
+agreed record, and the forwarder or the buyer checks it and confirms with a fingerprint. The Aiken
+escrow is unchanged: it accepts any 2 distinct keys from the terms. The evidence file lets anyone
+recompute that summary from the record (`pnpm verify-evidence`). In this demo Beluga holds the three
+keys; in production the bridge key lives in the carrier's gateway and each company signs in its own
+wallet.
 
 ## 1. The reefer unit's own telematics
 
