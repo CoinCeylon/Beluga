@@ -1,4 +1,5 @@
 import { AuthError, authError, requireAccount } from '@/lib/auth';
+import { addManualReading, countersignManualReading } from '@/lib/manual';
 import { verifyPasskey } from '@/lib/passkey';
 import type { Role, StageId } from '@/lib/roles';
 import { route } from '@/lib/route';
@@ -44,6 +45,9 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
     terms?: Partial<TermsInput>;
     witnessSet?: string;
     walletProof?: Partial<WalletProof>;
+    tempC?: number;
+    note?: string;
+    readingId?: number;
   };
   try {
     const account = requireAccount(req);
@@ -103,6 +107,12 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
         if (role !== 'buyer' && role !== 'seller')
           throw new Error('Buyer or seller closes the voyage');
         requestSummary(id);
+        break;
+      case 'manual-reading':
+        addManualReading(id, role, account.id, Number(body.tempC), String(body.note ?? ''));
+        break;
+      case 'countersign-reading':
+        countersignManualReading(id, Number(body.readingId), role, account.id);
         break;
       case 'confirm-summary':
         if (role !== 'buyer' && role !== 'forwarder')

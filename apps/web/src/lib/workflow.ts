@@ -16,6 +16,7 @@ import 'server-only';
 import { chain, chainEnabled, mnemonic, walletInfo } from './chainctx';
 import { db } from './db';
 import { log } from './log';
+import { manualReadings } from './manual';
 import { proofStatus } from './midnight';
 import { containerSnapshot } from './queries';
 import { STAGES, type Role, type StageId } from './roles';
@@ -191,6 +192,7 @@ export async function shipment(container: string) {
         rows: level < 3 ? witnessRows(container, level).length : null,
       };
     })(),
+    manual: manualReadings(container),
     statement: settlementStatement(container),
     midnight: proofStatus(container, a ? Number(JSON.parse(a.terms as string).limitC ?? -18) : -18),
   };

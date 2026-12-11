@@ -178,7 +178,8 @@ export function settlementStatement(container: string) {
   const s = db.prepare('SELECT summary, sigs FROM summaries WHERE container=?').get(container) as
     Row | undefined;
   const summary = s ? (JSON.parse(String(s.summary)) as { degreeMinutes: number }) : null;
-  const signed = s ? (JSON.parse(String(s.sigs)) as unknown[]).length >= 2 : false;
+  const sigs = s ? (JSON.parse(String(s.sigs)) as { node: string }[]) : [];
+  const signed = sigs.length >= 2;
   const segments = riskSegments(container, incoterm, limitC);
   const liveDm = segments.reduce((n, x) => n + x.degreeMinutes, 0);
   const dm = summary?.degreeMinutes ?? liveDm;
@@ -209,6 +210,8 @@ export function settlementStatement(container: string) {
   return {
     status,
     final: !!summary && signed,
+    /** Who signed the summary: the sensors, or (witness levels 0 to 2) Beluga's bridge and the confirming companies. */
+    signedBy: sigs.map((x) => x.node),
     incoterm,
     incotermName: INCOTERMS[incoterm].name,
     riskPasses:
