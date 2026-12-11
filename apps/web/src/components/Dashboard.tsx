@@ -288,6 +288,10 @@ export function Dashboard({
             <span className="text-xs text-slate-500">drag to rotate</span>
           </div>
           {snap ? <Container3D snap={snap} /> : <div className="h-[300px]" />}
+          <p className="mt-2 text-xs text-slate-500">
+            Round markers: Beluga&apos;s three sensors, which vote. Square markers at the front
+            wall: the reefer unit&apos;s own supply and return air sensors, a second witness.
+          </p>
         </div>
         <div className="panel p-4 space-y-4">
           <h2>Where the ship is</h2>
