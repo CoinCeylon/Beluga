@@ -1,7 +1,8 @@
 import type { ProofStatus } from '@/lib/midnight';
+import { localShort, TZ_LABEL } from '@/lib/time';
 
 const LIVE_CONTRACT = 'f2021366b82629cff2c327aaa6fa382b314312ac3a744fcb693565252849d7f1';
-const hm = (ts: string) => ts.slice(5, 16).replace('T', ' ');
+const hm = localShort;
 
 /** Midnight privacy proofs: buyer and insurer see "compliant" per batch of 12 readings, never the readings. */
 export function MidnightProofs({
@@ -55,14 +56,14 @@ export function MidnightProofs({
             <span className="num">contract {p.contract.slice(0, 10)}…</span> ·{' '}
           </>
         )}
-        run {hm(p.at)} UTC
+        run {hm(p.at)} {TZ_LABEL}
       </p>
       {!compact && (
         <div className="flex flex-wrap gap-1" aria-label="Midnight proof per batch">
           {p.batches.map((b) => (
             <span
               key={b.fromSeq}
-              title={`${hm(b.fromTs)} → ${hm(b.toTs)} UTC · max ${b.maxC} °C${b.txId ? ` · tx ${b.txId}` : ''}`}
+              title={`${hm(b.fromTs)} → ${hm(b.toTs)} ${TZ_LABEL} · max ${b.maxC} °C${b.txId ? ` · tx ${b.txId}` : ''}`}
               className={`h-3 w-3 rounded-sm ${b.txId ? 'bg-ok' : !b.provable ? 'bg-bad' : 'bg-slate-700'}`}
             />
           ))}

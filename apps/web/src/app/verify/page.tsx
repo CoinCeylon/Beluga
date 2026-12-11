@@ -1,4 +1,5 @@
 import { verifyReading } from '@/lib/queries';
+import { localTime, TZ_LABEL } from '@/lib/time';
 
 export const metadata = { title: 'Beluga · check a reading' };
 const TX = 'https://preprod.cardanoscan.io/transaction/';
@@ -32,7 +33,7 @@ export default async function Verify({
       </div>
       {r && (
         <div className="panel p-5 space-y-3 text-sm">
-          <Row k="Time (UTC)" v={String(r.ts).slice(0, 16).replace('T', ' ')} />
+          <Row k={`Time (${TZ_LABEL})`} v={localTime(String(r.ts))} />
           <Row k="Air at this node" v={`${Number(r.t_air).toFixed(1)} °C`} />
           <Row
             k="Trusted (2-of-3)"

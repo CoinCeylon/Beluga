@@ -1,10 +1,12 @@
 'use client';
 import type { Statement } from '@/lib/settlement';
+import { TZ } from '@/lib/time';
 import { useDialogs } from './Dialogs';
 
 const ada = (n: number) => `${n.toLocaleString('en', { maximumFractionDigits: 6 })} tADA`;
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', {
+    timeZone: TZ,
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

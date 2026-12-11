@@ -1,4 +1,5 @@
 'use client';
+import { localTime, TZ_LABEL } from '@/lib/time';
 import type { Snapshot } from '@/lib/types';
 import { useEffect, useRef, useState } from 'react';
 
@@ -115,10 +116,10 @@ function Chart({ snap, W }: { snap: Snapshot; W: number }) {
         strokeWidth={2.2}
       />
       <text x={P.l} y={H - 6} fontSize="11" fill="#7b8ba3" className="num">
-        {pts[0].ts.slice(0, 16).replace('T', ' ')}
+        {localTime(pts[0].ts)}
       </text>
       <text x={W - P.r} y={H - 6} fontSize="11" fill="#7b8ba3" textAnchor="end" className="num">
-        {pts.at(-1)!.ts.slice(0, 16).replace('T', ' ')} UTC
+        {localTime(pts.at(-1)!.ts)} {TZ_LABEL}
       </text>
     </svg>
   );

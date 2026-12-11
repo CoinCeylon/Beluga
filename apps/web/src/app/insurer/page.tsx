@@ -3,11 +3,12 @@ import { Nav } from '@/components/Nav';
 import { requireAccountPage } from '@/lib/auth';
 import { claimFile } from '@/lib/claims';
 import { proofStatus } from '@/lib/midnight';
+import { localTime, TZ_LABEL } from '@/lib/time';
 
 export const metadata = { title: 'Beluga · insurer view' };
 export const dynamic = 'force-dynamic';
 const TX = 'https://preprod.cardanoscan.io/transaction/';
-const fmt = (ts: string | null) => (ts ? ts.slice(0, 16).replace('T', ' ') : '–');
+const fmt = (ts: string | null) => localTime(ts);
 
 function Tx({ tx }: { tx: string | null }) {
   if (!tx) return <span className="text-slate-500">–</span>;
@@ -77,7 +78,7 @@ export default async function Insurer({
               <table className="w-full text-sm">
                 <thead className="text-xs text-slate-500 text-left">
                   <tr>
-                    <th className="py-1 pr-3">Start (UTC)</th>
+                    <th className="py-1 pr-3">Start ({TZ_LABEL})</th>
                     <th className="pr-3">Duration</th>
                     <th className="pr-3">Peak</th>
                     <th className="pr-3 proof">Degree-min</th>

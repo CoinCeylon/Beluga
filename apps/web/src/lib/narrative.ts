@@ -1,9 +1,9 @@
 import type { claimFile } from './claims';
 import type { ProofStatus } from './midnight';
+import { localWords, TZ_LABEL } from './time';
 
 type ClaimFile = ReturnType<typeof claimFile>;
-const fmt = (ts: string) =>
-  `${ts.slice(8, 10)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(ts.slice(5, 7)) - 1]} ${ts.slice(11, 16)} UTC`;
+const fmt = (ts: string) => `${localWords(ts)} ${TZ_LABEL}`;
 const hours = (min: number) =>
   min < 90 ? `${Math.round(min)} minutes` : `${+(min / 60).toFixed(1)} hours`;
 
