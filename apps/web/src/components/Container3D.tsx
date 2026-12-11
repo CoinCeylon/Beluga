@@ -101,6 +101,39 @@ function Node({
   );
 }
 
+// The reefer unit's own sensors sit at the front wall: supply air leaves along the floor, return air comes back
+// at the top. They are a second witness (they don't vote), so they are drawn as squares, not like the nodes.
+const REEFER_POS = {
+  supply: [-L / 2 + 0.06, 0.15, Wd * 0.38] as [number, number, number],
+  return: [-L / 2 + 0.06, Hh - 0.15, -Wd * 0.38] as [number, number, number],
+};
+
+function ReeferSensor({
+  kind,
+  t,
+  alarm,
+  limit,
+}: {
+  kind: 'supply' | 'return';
+  t: number | null;
+  alarm: boolean;
+  limit: number;
+}) {
+  const c = t == null ? '#475569' : colorFor(t, limit);
+  return (
+    <group position={REEFER_POS[kind]}>
+      <mesh>
+        <boxGeometry args={[0.06, 0.16, 0.16]} />
+        <meshStandardMaterial color={c} emissive={c} emissiveIntensity={t == null ? 0 : 1.2} />
+      </mesh>
+      <Label
+        text={`${kind === 'supply' ? 'Supply' : 'Return'} ${t != null ? `${t.toFixed(1)}°` : '–'}${alarm ? ' !' : ''}`}
+        alert={alarm}
+      />
+    </group>
+  );
+}
+
 function Cartons() {
   const items: [number, number, number][] = [];
   for (let x = -L / 2 + 0.9; x < L / 2 - 0.5; x += 0.55)
@@ -178,6 +211,8 @@ function FitCamera() {
 export default function Container3D({ snap }: { snap: Snapshot }) {
   const latest = snap.trusted.at(-1);
   const lastDoor = snap.readings.filter((r) => r.node === 'A').at(-1)?.door === 1;
+  // The reefer unit's telematics feed, when one is connected (a logger file has no position in the box).
+  const unit = (snap.reefer ?? []).find((r) => !r.source.startsWith('logger:'));
   return (
     <div className="h-[300px] md:h-[340px] w-full rounded-lg overflow-hidden bg-gradient-to-b from-[#0a1626] to-[#050b14]">
       <Canvas camera={{ position: [3.6, 2.2, 3.9], fov: 42 }} dpr={[1, 2]}>
@@ -186,6 +221,22 @@ export default function Container3D({ snap }: { snap: Snapshot }) {
         <directionalLight position={[5, 8, 5]} intensity={1.1} />
         <gridHelper args={[14, 28, '#1c2f4a', '#10203a']} />
         <Reefer doorOpen={lastDoor} />
+        {unit && (
+          <>
+            <ReeferSensor
+              kind="supply"
+              t={unit.supply_c}
+              alarm={unit.alarms.length > 0}
+              limit={snap.limitC}
+            />
+            <ReeferSensor
+              kind="return"
+              t={unit.return_c}
+              alarm={unit.alarms.length > 0}
+              limit={snap.limitC}
+            />
+          </>
+        )}
         {['A', 'B', 'C'].map((n) => {
           const p = snap.perNode.find((x) => x.node === n);
           const silent = !p || (!!latest && p.seq < latest.seq - 1);

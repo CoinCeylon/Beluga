@@ -1,3 +1,4 @@
+import { localShort, TZ_LABEL } from '@/lib/time';
 import type { Snapshot } from '@/lib/types';
 
 /** What the container says from sea, over the (simulated) satellite link, while the full logs wait for port. */
@@ -19,7 +20,7 @@ export function SatellitePanel({
         </span>
       </div>
       <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-        <Cell k="Up to" v={`${l.t.slice(5, 16).replace('T', ' ')} UTC`} />
+        <Cell k="Up to" v={`${localShort(l.t)} ${TZ_LABEL}`} />
         <Cell
           k="Trusted min / max"
           v={`${l.lo.toFixed(1)} / ${l.hi.toFixed(1)} °C`}

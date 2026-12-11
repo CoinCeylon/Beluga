@@ -1,4 +1,5 @@
 'use client';
+import { localShort, localTime, TZ_LABEL } from '@/lib/time';
 import type { SimControl, Snapshot } from '@/lib/types';
 import { NODE_POSITIONS } from '@beluga/core';
 import dynamic from 'next/dynamic';
@@ -170,7 +171,7 @@ export function Dashboard({
           </div>
           {snap ? <TempChart snap={snap} /> : <div className="h-[260px]" />}
           <p className="text-xs text-slate-500 mt-1">
-            {lastReading ? `Last reading ${lastReading.ts.slice(0, 16).replace('T', ' ')} UTC` : ''}
+            {lastReading ? `Last reading ${localTime(lastReading.ts)} ${TZ_LABEL}` : ''}
             {lastReading ? (
               <span className="proof">
                 {' '}
@@ -270,7 +271,7 @@ export function Dashboard({
                     </p>
                     <p className="proof text-[11px] text-slate-500 truncate">
                       source {r.source}, supply {r.supply_c?.toFixed(1) ?? '–'}, return{' '}
-                      {r.return_c?.toFixed(1) ?? '–'}, at {r.ts.slice(0, 16)}
+                      {r.return_c?.toFixed(1) ?? '–'}, at {localTime(r.ts)}
                     </p>
                   </div>
                 </li>
@@ -287,6 +288,10 @@ export function Dashboard({
             <span className="text-xs text-slate-500">drag to rotate</span>
           </div>
           {snap ? <Container3D snap={snap} /> : <div className="h-[300px]" />}
+          <p className="mt-2 text-xs text-slate-500">
+            Round markers: Beluga&apos;s three sensors, which vote. Square markers at the front
+            wall: the reefer unit&apos;s own supply and return air sensors, a second witness.
+          </p>
         </div>
         <div className="panel p-4 space-y-4">
           <h2>Where the ship is</h2>
@@ -304,7 +309,7 @@ export function Dashboard({
                 <li key={e.id} className="py-2 flex gap-3 text-sm">
                   <span className="w-5">{EVENT_ICON[e.kind] ?? '•'}</span>
                   <span className="num text-xs text-slate-500 w-32 shrink-0 pt-0.5">
-                    {e.ts.slice(5, 16).replace('T', ' ')}
+                    {localShort(e.ts)}
                   </span>
                   <span className="text-slate-200">{e.detail}</span>
                 </li>

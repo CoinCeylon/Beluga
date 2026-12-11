@@ -3,11 +3,12 @@ import { claimFile } from '@/lib/claims';
 import { proofStatus } from '@/lib/midnight';
 import { claimNarrative } from '@/lib/narrative';
 import { agreedProduct } from '@/lib/terms';
+import { localTime, TZ_LABEL } from '@/lib/time';
 import { PrintButton } from './PrintButton';
 
 export const metadata = { title: 'Beluga · claim report' };
 export const dynamic = 'force-dynamic';
-const fmt = (ts: string | null) => (ts ? ts.slice(0, 16).replace('T', ' ') : '–');
+const fmt = (ts: string | null) => localTime(ts);
 
 export default async function Report({
   searchParams,
@@ -48,7 +49,7 @@ export default async function Report({
         </h1>
         <p className="text-sm text-slate-600">
           {agreed ? `${agreed.product} · ${agreed.route} · ` : ''}limit {f.limitC} °C · generated{' '}
-          {fmt(new Date().toISOString())} UTC
+          {fmt(new Date().toISOString())} {TZ_LABEL}
         </p>
       </header>
 
@@ -76,7 +77,14 @@ export default async function Report({
           <p className="text-sm">None.</p>
         ) : (
           <Table
-            head={['Start (UTC)', 'Duration', 'Peak', 'Degree-min', 'Position', 'Custodian']}
+            head={[
+              `Start (${TZ_LABEL})`,
+              'Duration',
+              'Peak',
+              'Degree-min',
+              'Position',
+              'Custodian',
+            ]}
             rows={f.excursions.map((e) => [
               fmt(e.start),
               `${(e.minutes / 60).toFixed(1)} h`,
@@ -91,7 +99,7 @@ export default async function Report({
 
       <Section title="Chain of custody">
         <Table
-          head={['Handover', 'From → to', 'Voyage time (UTC)', 'Status']}
+          head={['Handover', 'From → to', `Voyage time (${TZ_LABEL})`, 'Status']}
           rows={f.custody.map((c) => [
             c.label + (c.seal ? ` (seal ${c.seal})` : ''),
             `${c.from} → ${c.to}`,
@@ -108,7 +116,7 @@ export default async function Report({
       {f.nodeIncidents.length > 0 && (
         <Section title="Sensor incidents">
           <Table
-            head={['Time (UTC)', 'What the nodes recorded']}
+            head={[`Time (${TZ_LABEL})`, 'What the nodes recorded']}
             rows={f.nodeIncidents.slice(0, 30).map((e) => [fmt(e.ts), e.detail])}
           />
           {f.nodeIncidents.length > 30 && (

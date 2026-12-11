@@ -55,7 +55,21 @@ const fmtDur = (min: number) =>
     : min < 90
       ? `${Math.round(min)} min`
       : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`;
-const hhmm = (ts: string) => ts.slice(5, 16).replace('T', ' ');
+// Shown to people, so in the team's zone (same default as the web app).
+const TZ =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.NEXT_PUBLIC_BELUGA_TZ || 'Asia/Colombo';
+const hhmm = (ts: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ,
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(new Date(ts))
+    .replace(',', '');
 
 function slopePerHour(pts: { ts: string; value: number }[]): number {
   const t0 = Date.parse(pts[0].ts);
@@ -162,7 +176,7 @@ export function detectAlerts(
         ts: tilted.ts,
         node: n,
         title: `Sensor ${n} tilted ${Math.round(tilted.tilt!)}°`,
-        detail: `At ${hhmm(tilted.ts)} UTC the sensor was moved or knocked. Check its tamper seal; if its readings now differ, the other two outvote it.`,
+        detail: `At ${hhmm(tilted.ts)}${TZ === 'Asia/Colombo' ? ' SL time' : ''} the sensor was moved or knocked. Check its tamper seal; if its readings now differ, the other two outvote it.`,
       });
     }
     // 5. Silent.
