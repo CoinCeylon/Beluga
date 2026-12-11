@@ -10,7 +10,32 @@ export type TermsDraft = {
   deadlineDays: number;
   incoterm: 'FOB' | 'CFR' | 'CIF' | 'DAP';
   claimWindowMin: number;
+  witnessLevel: 0 | 1 | 2 | 3;
 };
+
+// The witness ladder (packages/core/src/witness.ts): which record decides the payout.
+const LEVELS: { id: TermsDraft['witnessLevel']; text: string; note: string }[] = [
+  {
+    id: 3,
+    text: 'Level 3: Beluga sensors (strongest)',
+    note: 'Three signed sensors in the cargo; 2 of 3 must agree. No single company, Beluga included, can change the record.',
+  },
+  {
+    id: 2,
+    text: "Level 2: the reefer unit's telematics",
+    note: "The reefer's own supply and return air, sent by the carrier's platform. No new hardware; you trust the carrier's platform.",
+  },
+  {
+    id: 1,
+    text: 'Level 1: USB data logger',
+    note: 'A logger file uploaded at the destination and hashed on arrival. You trust whoever handled the logger.',
+  },
+  {
+    id: 0,
+    text: 'Level 0: manual readings',
+    note: 'The crew types the reefer display reading and another company countersigns each one. Weakest: you trust the crew.',
+  },
+];
 
 const INCOTERMS: { id: TermsDraft['incoterm']; text: string }[] = [
   { id: 'CIF', text: 'CIF: seller pays freight and insurance; risk passes on board' },
@@ -38,6 +63,7 @@ export const DEFAULT_TERMS: TermsDraft = {
   deadlineDays: 30,
   incoterm: 'CIF',
   claimWindowMin: 2880,
+  witnessLevel: 3,
 };
 
 // A degree-minute is one minute at one degree over the limit; give people a feel for the size.
@@ -151,6 +177,26 @@ export function TermsForm({
             ))}
           </select>
         </label>
+        <label className="sm:col-span-3 space-y-1">
+          <span className="text-xs text-slate-400">Which record decides the payout</span>
+          <select
+            className={input}
+            value={t.witnessLevel}
+            onChange={(e) =>
+              set('witnessLevel', Number(e.target.value) as TermsDraft['witnessLevel'])
+            }
+          >
+            {LEVELS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.text}
+              </option>
+            ))}
+          </select>
+          <span className="block text-xs text-slate-500">
+            {LEVELS.find((x) => x.id === t.witnessLevel)?.note} The other records are still kept as
+            second witnesses.
+          </span>
+        </label>
         <div className="space-y-1">
           <span className="text-xs text-slate-400">Temperature limit</span>
           <p className="rounded-lg border border-line px-3 py-2 text-slate-300">
@@ -220,8 +266,15 @@ export function TermsForm({
           ; the settlement statement shows who carried each warm spell and where to recover it.
         </p>
         <p>
-          If nobody settles within {t.deadlineDays} days, the seller can collect what the sensors
-          justify; if the voyage never closes, the buyer can take the money back {15} days later.
+          {t.witnessLevel === 3
+            ? 'The three sensors sign the voyage summary that pays out.'
+            : `The ${LEVELS.find((x) => x.id === t.witnessLevel)
+                ?.text.split(': ')[1]
+                .replace(' (strongest)', '')
+                .toLowerCase()} record decides the payout: Beluga signs the summary it computes, and the forwarder or the buyer confirms it with a fingerprint.`}{' '}
+          If nobody settles within {t.deadlineDays} days, the seller can collect what the agreed
+          record justifies; if the voyage never closes, the buyer can take the money back {15} days
+          later.
         </p>
       </div>
 

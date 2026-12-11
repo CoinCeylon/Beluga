@@ -1,5 +1,6 @@
 import { verifyReading } from '@/lib/queries';
 import { localTime, TZ_LABEL } from '@/lib/time';
+import { isWitnessLevel, WITNESS_LEVELS, type WitnessLevel } from '@beluga/core';
 
 export const metadata = { title: 'Beluga · check a reading' };
 const TX = 'https://preprod.cardanoscan.io/transaction/';
@@ -19,6 +20,8 @@ export default async function Verify({
   const hashOk = !!r && typeof r.hash === 'string' && h.length >= 8 && r.hash.startsWith(h);
   const ok = hashOk && r!.sig_ok === 1 && r!.chain_ok === 1;
   const t = v.trusted as Record<string, number | string> | null;
+  const wl = Number((v.agreement as { witness_level?: number } | null)?.witness_level ?? 3);
+  const lvl = (isWitnessLevel(wl) ? wl : 3) as WitnessLevel;
 
   return (
     <main className="mx-auto max-w-md px-4 py-8 space-y-4">
@@ -57,6 +60,12 @@ export default async function Verify({
       {(v.anchors.length > 0 || v.agreement) && (
         <div className="panel p-5 space-y-2 text-sm">
           <p className="font-medium">On Cardano</p>
+          {v.agreement && (
+            <p className="text-xs text-slate-400">
+              Payout record: level {lvl}, {WITNESS_LEVELS[lvl].name.toLowerCase()} (
+              {WITNESS_LEVELS[lvl].strength.toLowerCase()} evidence).
+            </p>
+          )}
           {!!v.agreement?.lock_tx && (
             <Link label="Payment locked in escrow" tx={String(v.agreement.lock_tx)} />
           )}

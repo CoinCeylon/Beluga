@@ -10,6 +10,13 @@ import {
   type Reading,
 } from './reading.ts';
 import { voyageSummary } from './summary.ts';
+import {
+  isWitnessLevel,
+  WITNESS_LEVELS,
+  witnessSourceMatches,
+  witnessSummary,
+  type WitnessLevel,
+} from './witness.ts';
 
 /**
  * An evidence pack: everything a buyer, insurer or court needs to check a voyage without trusting Beluga's server.
@@ -23,8 +30,9 @@ export interface EvidencePack {
   readings: Reading[];
   attestations: Attestation[];
   summary: null | {
-    summary: VoyageSummary & { upToSeq: number };
-    sigs: { node: NodeId; keyIndex: number; signature: string }[];
+    /** upToTs: at witness levels 0 to 2, the last row of the agreed record the summary covers. */
+    summary: VoyageSummary & { upToSeq: number; upToTs?: string };
+    sigs: { node: string; keyIndex: number; signature: string }[];
   };
   handovers: {
     stage: string;
@@ -33,7 +41,7 @@ export interface EvidencePack {
     anchorTx: string | null;
   }[];
   agreement: null | {
-    terms: { nodeKeys?: string[] } & Record<string, unknown>;
+    terms: { nodeKeys?: string[]; witnessLevel?: number } & Record<string, unknown>;
     lockTx: string | null;
     settleTx: string | null;
   };
@@ -104,8 +112,18 @@ export function verifyEvidence(p: EvidencePack): { ok: boolean; checks: Check[] 
     `${p.attestations.length - badAtt.length}/${p.attestations.length} countersignatures valid`
   );
 
+  // Which record decides the payout (the witness ladder). Packs from before the ladder are level 3.
+  const lv = p.agreement?.terms.witnessLevel;
+  const level: WitnessLevel = isWitnessLevel(lv) ? lv : 3;
+  if (level < 3)
+    add(
+      'Record that decides the payout',
+      true,
+      `level ${level}, ${WITNESS_LEVELS[level].name}: trusts ${WITNESS_LEVELS[level].trust}. The sensor readings above are a second witness`
+    );
+
   // 4. Node keys match the ones the parties agreed (and locked in the escrow datum).
-  if (p.agreement?.terms.nodeKeys) {
+  if (level === 3 && p.agreement?.terms.nodeKeys) {
     const keys = Object.keys(p.nodes)
       .sort()
       .map((n) => p.nodes[n as NodeId]);
@@ -121,24 +139,33 @@ export function verifyEvidence(p: EvidencePack): { ok: boolean; checks: Check[] 
 
   // 5. Voyage summary: recompute it from the signed readings and check the node signatures the escrow relied on.
   if (p.summary) {
-    const { upToSeq, ...claimed } = p.summary.summary;
+    const { upToSeq, upToTs, ...claimed } = p.summary.summary;
     const good = p.readings.filter((r) => r.seq <= upToSeq && !badSig.includes(r));
-    const mine = voyageSummary(
-      p.container,
-      good.map((r) => ({
-        node: r.node,
-        seq: r.seq,
-        ts: r.ts,
-        t_air_c: r.t_air_c,
-        hash: readingHash(r),
-      }))
-    );
+    const witnessRows = (p.secondWitness ?? [])
+      .filter((w) => witnessSourceMatches(level, w.source) && (!upToTs || w.ts <= upToTs))
+      .map((w) => ({ source: w.source, ts: w.ts, temp_c: (w.return_c ?? w.supply_c)! }))
+      .filter((w) => Number.isFinite(w.temp_c));
+    const mine =
+      level < 3
+        ? witnessSummary(p.container, witnessRows)
+        : voyageSummary(
+            p.container,
+            good.map((r) => ({
+              node: r.node,
+              seq: r.seq,
+              ts: r.ts,
+              t_air_c: r.t_air_c,
+              hash: readingHash(r),
+            }))
+          );
     const same = canonicalize(mine) === canonicalize(claimed);
     add(
-      'Voyage summary matches the readings',
+      level < 3
+        ? 'Voyage summary matches the agreed record'
+        : 'Voyage summary matches the readings',
       same,
       same
-        ? `${claimed.count} readings, ${claimed.degreeMinutes} degree-minutes over the limit, max ${(claimed.maxTempCenti / 100).toFixed(2)} °C`
+        ? `${claimed.count} ${level < 3 ? `${WITNESS_LEVELS[level].name.toLowerCase()} rows` : 'readings'}, ${claimed.degreeMinutes} degree-minutes over the limit, max ${(claimed.maxTempCenti / 100).toFixed(2)} °C`
         : `recomputed ${JSON.stringify(mine)} but pack says ${JSON.stringify(claimed)}`
     );
     const keys =
@@ -151,9 +178,11 @@ export function verifyEvidence(p: EvidencePack): { ok: boolean; checks: Check[] 
     );
     const unique = new Set(valid.map((s) => s.keyIndex)).size;
     add(
-      'Summary signed by 2 of 3 nodes',
+      level < 3 ? 'Summary signed by 2 of 3 agreed keys' : 'Summary signed by 2 of 3 nodes',
       unique >= 2,
-      `${unique} distinct node signatures over the summary`
+      level < 3
+        ? `${unique} distinct signatures (bridge, forwarder, buyer) over the summary`
+        : `${unique} distinct node signatures over the summary`
     );
   }
 

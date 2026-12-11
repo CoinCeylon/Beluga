@@ -25,6 +25,7 @@ type Ship = {
       bands: { maxDegreeMinutes: number; sellerPct: number }[];
       deadline: number;
       nodeKeys: string[];
+      witnessLevel?: 0 | 1 | 2 | 3;
       ownWallet?: Record<'buyer' | 'seller' | 'forwarder', boolean>;
     };
     amount_lovelace: number;
@@ -33,7 +34,14 @@ type Ship = {
     buyer_at: string | null;
     lock_tx: string | null;
     settle_tx: string | null;
-    settle: null | { pct: number; seller_ada: number; buyer_ada: number; nodes: string };
+    settle: null | {
+      pct: number;
+      seller_ada: number;
+      buyer_ada: number;
+      nodes: string;
+      signers?: string[];
+      witnessLevel?: number;
+    };
   };
   handovers: {
     id: string;
@@ -55,6 +63,14 @@ type Ship = {
     count: number;
     readingsRoot: string;
     sigs: { node: string }[];
+  };
+  witness: {
+    level: 0 | 1 | 2 | 3;
+    name: string;
+    source: string;
+    trust: string;
+    strength: string;
+    rows: number | null;
   };
   midnight: ProofStatus | null;
   statement: Statement | null;
@@ -124,6 +140,7 @@ export function Shipment({
     a && ((role === 'forwarder' && !a.forwarder_at) || (role === 'buyer' && !a.buyer_at));
   const allSigned = a && a.seller_at && a.forwarder_at && a.buyer_at;
   const delivered = s?.handovers.find((h) => h.id === 'delivered');
+  const lowLevel = !!s?.witness && s.witness.level < 3;
   const sealNo = s?.handovers.find((h) => h.id === 'sealed')?.report?.seal_no as string | undefined;
 
   return (
@@ -195,6 +212,7 @@ export function Shipment({
                 <div className="text-xs text-slate-400">worse</div>
               </div>
             </div>
+            {s?.witness && <WitnessBadge w={s.witness} />}
             <ul className="text-xs space-y-1">
               {(['seller', 'forwarder', 'buyer'] as const).map((r) => (
                 <li key={r}>
@@ -209,8 +227,16 @@ export function Shipment({
               ))}
             </ul>
             <p className="proof text-[11px] text-slate-500 hash">
-              Sensor keys written into the terms:{' '}
-              {a.terms.nodeKeys.map((k, i) => `${'ABC'[i]} ${k.slice(0, 8)}`).join(' · ')}
+              {lowLevel
+                ? 'Keys written into the terms (any 2 sign the summary)'
+                : 'Sensor keys written into the terms'}
+              :{' '}
+              {a.terms.nodeKeys
+                .map(
+                  (k, i) =>
+                    `${lowLevel ? ['bridge', 'forwarder', 'buyer'][i] : 'ABC'[i]} ${k.slice(0, 8)}`
+                )
+                .join(' · ')}
             </p>
             {canSign && (
               <Btn busy={busy?.startsWith('sign')} onClick={() => act('sign')}>
@@ -385,7 +411,11 @@ export function Shipment({
               {a.settle.seller_ada} test ADA went to the seller and {a.settle.buyer_ada} back to the
               buyer, exactly as the terms said. <TxLink tx={a.settle_tx} />{' '}
               <span className="proof">
-                Voyage summary signed by sensors {a.settle.nodes.split('').join(', ')}.
+                Voyage summary signed by{' '}
+                {a.settle.signers && (a.settle.witnessLevel ?? 3) < 3
+                  ? a.settle.signers.join(', ')
+                  : `sensors ${a.settle.nodes.split('').join(', ')}`}
+                .
               </span>
             </p>
           </div>
@@ -399,14 +429,33 @@ export function Shipment({
               Warmest: <span className="num">{(s.summary.maxTempCenti / 100).toFixed(1)} °C</span>.
             </p>
             <p className="text-slate-400">
-              {s.summary.sigs.length >= 2
-                ? 'The sensors have confirmed the voyage summary.'
-                : 'Waiting for the sensors to confirm the voyage summary (2 of 3 needed)…'}
+              {lowLevel
+                ? s.summary.sigs.length >= 2
+                  ? `The ${s.witness.name.toLowerCase()} summary is signed by Beluga's bridge and confirmed by ${s.summary.sigs
+                      .filter((x) => x.node !== 'bridge')
+                      .map((x) => `the ${x.node}`)
+                      .join(' and ')}.`
+                  : `Beluga's bridge signed the summary from the ${s.witness.name.toLowerCase()} record. The forwarder or the buyer checks it and confirms with a fingerprint.`
+                : s.summary.sigs.length >= 2
+                  ? 'The sensors have confirmed the voyage summary.'
+                  : 'Waiting for the sensors to confirm the voyage summary (2 of 3 needed)…'}
             </p>
             <p className="proof text-xs text-slate-500">
-              {s.summary.degreeMinutes} degree-minutes, {s.summary.count} readings, signed by
-              sensors {s.summary.sigs.map((x) => x.node).join(', ') || 'none yet'}.
+              {s.summary.degreeMinutes} degree-minutes, {s.summary.count}{' '}
+              {lowLevel ? 'rows of the agreed record' : 'readings'}, signed by{' '}
+              {lowLevel ? '' : 'sensors '}
+              {s.summary.sigs.map((x) => x.node).join(', ') || 'none yet'}.
             </p>
+            {lowLevel &&
+              (role === 'forwarder' || role === 'buyer') &&
+              !s.summary.sigs.some((x) => x.node === role) && (
+                <Btn
+                  busy={busy?.startsWith('confirm-summary')}
+                  onClick={() => act('confirm-summary')}
+                >
+                  I checked the {s.witness.name.toLowerCase()} record: confirm the summary
+                </Btn>
+              )}
           </div>
         )}
         {!a?.settle_tx &&
@@ -414,7 +463,9 @@ export function Shipment({
           delivered?.anchor_tx &&
           (role === 'buyer' || role === 'seller') && (
             <Btn busy={busy?.startsWith('close')} onClick={() => act('close')}>
-              Close voyage and ask the sensors to confirm
+              {lowLevel
+                ? `Close voyage and sum up the ${s?.witness.name.toLowerCase()} record`
+                : 'Close voyage and ask the sensors to confirm'}
             </Btn>
           )}
         {s?.statement && (a?.lock_tx || a?.settle_tx) ? (
@@ -437,6 +488,22 @@ export function Shipment({
       {role !== 'insurer' && <LoggerUpload container={container} />}
       <EvidencePanel container={container} />
     </main>
+  );
+}
+
+/** Which record decides the payout, and how far it must be trusted (the witness ladder). */
+function WitnessBadge({ w }: { w: Ship['witness'] }) {
+  return (
+    <div className="rounded-lg border border-line p-3 text-xs space-y-1">
+      <p className="text-slate-200">
+        <span className="num text-ice">Level {w.level}</span> · The payout follows the{' '}
+        {w.name.toLowerCase()} record{' '}
+        <span className="text-slate-500">({w.strength.toLowerCase()} evidence)</span>
+      </p>
+      <p className="text-slate-400">
+        {w.source}. You trust {w.trust}.{w.rows !== null && ` ${w.rows} rows so far.`}
+      </p>
+    </div>
   );
 }
 

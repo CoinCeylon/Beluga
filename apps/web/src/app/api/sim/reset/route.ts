@@ -25,6 +25,7 @@ async function handlePOST(req: Request) {
       'sat_pings',
       'midnight_proofs',
       'reefer_telemetry',
+      'manual_readings',
     ]) {
       db.prepare(`DELETE FROM ${t} WHERE container=?`).run(container);
     }

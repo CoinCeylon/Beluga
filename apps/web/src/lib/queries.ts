@@ -125,7 +125,9 @@ export function verifyReading(container: string, node: string, seq: number, hash
     ? ((JSON.parse(sealed.report as string).seal_no as string | undefined) ?? null)
     : null;
   const agreement = db
-    .prepare('SELECT lock_tx, settle_tx FROM agreements WHERE container=?')
+    .prepare(
+      "SELECT lock_tx, settle_tx, json_extract(terms, '$.witnessLevel') AS witness_level FROM agreements WHERE container=?"
+    )
     .get(container) as Row | undefined;
   const all = db
     .prepare('SELECT ts, value FROM trusted WHERE container=? AND seq<=? ORDER BY seq')
