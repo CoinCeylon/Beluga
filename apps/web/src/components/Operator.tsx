@@ -1,6 +1,7 @@
 'use client';
 import { useDialogs } from '@/components/Dialogs';
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 type Acc = { id: string; role: string; org: string; created_at: string; devices: number };
 type Inv = {
@@ -22,7 +23,6 @@ const day = (ts: string) => ts.slice(0, 10);
 export function Operator({ myId }: { myId: string }) {
   const [data, setData] = useState<{ accounts: Acc[]; invites: Inv[] } | null>(null);
   const [fresh, setFresh] = useState<{ code: string; role: string } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const dialogs = useDialogs();
   const load = useCallback(async () => {
     const r = await fetch('/api/operator');
@@ -33,14 +33,13 @@ export function Operator({ myId }: { myId: string }) {
   }, [load]);
 
   const post = async (body: object) => {
-    setErr(null);
     const r = await fetch('/api/operator', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
     const j = await r.json();
-    if (!r.ok) setErr(j.error);
+    if (!r.ok) toast.error(j.error ?? 'That did not work. Try again.');
     await load();
     return j;
   };
@@ -65,7 +64,10 @@ export function Operator({ myId }: { myId: string }) {
               key={r}
               onClick={async () => {
                 const j = await post({ action: 'invite', role: r });
-                if (j.code) setFresh({ code: j.code, role: name });
+                if (j.code) {
+                  setFresh({ code: j.code, role: name });
+                  toast.success(`Invite code ready for the ${name}`);
+                }
               }}
               className="rounded-lg border border-line px-3 py-1.5 text-sm"
             >
@@ -83,9 +85,19 @@ export function Operator({ myId }: { myId: string }) {
               Send them this code or link (it works once):{' '}
               <span className="num break-all">{link(fresh.code)}</span>
             </p>
+            <button
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(link(fresh.code))
+                  .then(() => toast.success('Invite link copied'))
+                  .catch(() => toast.error('Could not copy. Select the link and copy it instead.'))
+              }
+              className="rounded-lg border border-line px-3 py-1 text-xs hover:border-ice"
+            >
+              Copy link
+            </button>
           </div>
         )}
-        {err && <p className="text-sm text-bad">{err}</p>}
       </section>
 
       <section className="panel p-4 space-y-2">

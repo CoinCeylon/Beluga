@@ -1,6 +1,7 @@
 'use client';
 import { availableWallets, linkWallet, unlinkWallet } from '@/lib/cardano';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 const short = (a: string) => `${a.slice(0, 12)}…${a.slice(-6)}`;
 
@@ -10,7 +11,6 @@ export function WalletCard({ locked }: { locked: boolean }) {
   const [chainOn, setChainOn] = useState(false);
   const [found, setFound] = useState<{ id: string; name: string; icon: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/wallet')
@@ -24,13 +24,13 @@ export function WalletCard({ locked }: { locked: boolean }) {
     return () => clearTimeout(t);
   }, []);
 
-  async function run(fn: () => Promise<void>) {
-    setErr(null);
+  async function run(fn: () => Promise<void>, done: string) {
     setBusy(true);
     try {
       await fn();
+      toast.success(done);
     } catch (e) {
-      setErr((e as Error).message || 'The wallet said no');
+      toast.error((e as Error)?.message || 'The wallet said no');
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function WalletCard({ locked }: { locked: boolean }) {
                 run(async () => {
                   await unlinkWallet();
                   setWallet(null);
-                })
+                }, "Switched to Beluga's demo wallet")
               }
               className="rounded-lg border border-line px-3 py-1.5 text-sm text-slate-300 hover:border-ice"
             >
@@ -91,7 +91,12 @@ export function WalletCard({ locked }: { locked: boolean }) {
                 <button
                   key={w.id}
                   disabled={busy}
-                  onClick={() => run(async () => setWallet({ address: await linkWallet(w.id) }))}
+                  onClick={() =>
+                    run(
+                      async () => setWallet({ address: await linkWallet(w.id) }),
+                      `${w.name} linked. Payments now use your own wallet.`
+                    )
+                  }
                   className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm hover:border-ice"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -106,11 +111,6 @@ export function WalletCard({ locked }: { locked: boolean }) {
             </p>
           )}
         </>
-      )}
-      {err && (
-        <p role="alert" className="text-sm text-bad">
-          {err}
-        </p>
       )}
     </section>
   );

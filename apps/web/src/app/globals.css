@@ -88,3 +88,117 @@ html[data-proof='on'] .plain-only {
     color: black;
   }
 }
+
+/* ---- Basic interaction polish ---- */
+/* Tailwind 4 leaves buttons with the arrow cursor; everything you can press shows a hand. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href],
+  summary,
+  label:has(> input[type='file']),
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']),
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='range']:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+  button,
+  a[href],
+  summary,
+  input,
+  select,
+  textarea {
+    transition:
+      color 120ms ease,
+      background-color 120ms ease,
+      border-color 120ms ease,
+      opacity 120ms ease,
+      transform 80ms ease,
+      box-shadow 120ms ease;
+  }
+  /* A small press-down, so a tap feels registered even before the network answers. */
+  button:not(:disabled):active {
+    transform: translateY(1px) scale(0.99);
+  }
+  button:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--color-ice);
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-ice) 35%, transparent);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Waiting indicator for buttons that hand over to a fingerprint or wallet prompt. */
+.spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  vertical-align: -0.12em;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toasts in the app's own colours (sonner reads these variables). */
+html body [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--color-panel);
+  --normal-border: var(--color-line);
+  --normal-text: var(--foreground);
+}
+html body [data-sonner-toaster] .beluga-toast[data-sonner-toast] {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+html body [data-sonner-toaster] .beluga-toast[data-sonner-toast] [data-description] {
+  color: #b5c6d0;
+}
+html body [data-sonner-toaster] .beluga-toast[data-type='success'] {
+  border-color: color-mix(in oklab, var(--color-ok) 55%, var(--color-line));
+}
+html body [data-sonner-toaster] .beluga-toast[data-type='success'] [data-icon] {
+  color: var(--color-ok);
+}
+html body [data-sonner-toaster] .beluga-toast[data-type='error'] {
+  border-color: color-mix(in oklab, var(--color-bad) 60%, var(--color-line));
+}
+html body [data-sonner-toaster] .beluga-toast[data-type='error'] [data-icon] {
+  color: var(--color-bad);
+}
+html body [data-sonner-toaster] .beluga-toast[data-type='loading'] [data-icon] {
+  color: var(--color-ice);
+}
