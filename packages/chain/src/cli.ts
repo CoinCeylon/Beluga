@@ -10,7 +10,8 @@ import {
   type VoyageSummary,
 } from '@beluga/core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   EXPLORER,
   ROLES,
@@ -23,6 +24,11 @@ import {
   type Role,
   type Terms,
 } from './escrow.ts';
+
+// One .env at the repo root serves the app, the simulator and this CLI (mnemonics, KOIOS_TOKEN, ...), so it works
+// from any shell without exporting anything. Variables already set in the shell win over the file.
+const ENV = join(dirname(fileURLToPath(import.meta.url)), '../../../.env');
+if (existsSync(ENV)) process.loadEnvFile(ENV);
 
 const DATA = process.env.BELUGA_DATA ?? join(process.cwd(), 'data');
 mkdirSync(DATA, { recursive: true });
