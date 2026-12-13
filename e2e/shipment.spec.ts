@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const C = 'MSKU1234567';
 const OPERATOR_CODE = 'OPER-ATOR1'; // matches BELUGA_OPERATOR_CODE in playwright.config.ts
+const ERROR_TOAST = '[data-sonner-toast][data-type="error"]'; // errors show as toasts
 
 async function passkeys(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -60,7 +61,7 @@ function actor(pages: Record<Party, Page>) {
       .first()
       .click();
     await expect(page.locator('main button:disabled')).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.locator('header p.text-bad')).toHaveCount(0);
+    await expect(page.locator(ERROR_TOAST)).toHaveCount(0);
   };
   return { role, act, page: () => page };
 }
@@ -123,7 +124,7 @@ test('each company only gets its own steps; strangers get nothing', async ({
   await enrol(browser, code);
   const again = await (await browser.newContext()).newPage();
   await again.goto(`/signin?code=${code}`);
-  await expect(again.locator('main [role=alert]')).toContainText('not valid');
+  await expect(again.locator(ERROR_TOAST)).toContainText('not valid');
 });
 
 test('full shipment: agree, lock, hand over, settle, verify evidence', async ({ browser }) => {
@@ -162,7 +163,8 @@ test('full shipment: agree, lock, hand over, settle, verify evidence', async ({ 
     .locator('li', { hasText: 'Delivered to buyer' })
     .getByRole('button', { name: 'Confirm' })
     .click();
-  await expect(page().locator('header p.text-bad')).toContainText('still at sea');
+  await expect(page().locator(ERROR_TOAST)).toContainText('still at sea');
+  await page().locator(ERROR_TOAST).getByRole('button', { name: /close/i }).click();
 
   await expect
     .poll(async () => (await snapshot(op)).readings.at(-1)?.ts ?? '', {

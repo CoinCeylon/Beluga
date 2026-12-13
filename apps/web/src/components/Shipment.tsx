@@ -5,6 +5,7 @@ import type { ProofStatus } from '@/lib/midnight';
 import { PARTIES, type Role } from '@/lib/roles';
 import type { Statement } from '@/lib/settlement';
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import EvidencePanel from './EvidencePanel';
 import { LoggerUpload } from './LoggerUpload';
 import { ManualReadings, type ManualReading } from './ManualReadings';
@@ -14,6 +15,22 @@ import { TermsForm } from './TermsForm';
 import { WalletCard } from './WalletCard';
 
 const TX = 'https://preprod.cardanoscan.io/transaction/';
+
+// What to tell the person once a step went through.
+const DONE: Record<string, string> = {
+  create: 'Terms sent to the forwarder and buyer to sign',
+  sign: 'You signed the terms',
+  lock: 'Payment locked until delivery',
+  handover: 'Handover recorded',
+  dispute: 'Your refusal is recorded, with your reason',
+  close: 'Shipment closed',
+  'manual-reading': 'Reading added. Another company now countersigns it.',
+  'countersign-reading': 'Reading countersigned',
+  'confirm-summary': 'Voyage summary confirmed',
+  settle: 'Payment released',
+  collect: 'Payment collected',
+  claim: 'Claim recorded',
+};
 
 type Ship = {
   chainEnabled: boolean;
@@ -89,7 +106,6 @@ export function Shipment({
 }) {
   const [s, setS] = useState<Ship | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [refusing, setRefusing] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [seal, setSeal] = useState('');
@@ -106,7 +122,7 @@ export function Shipment({
   }, [load]);
 
   async function act(action: string, extra: object = {}) {
-    setErr(null);
+    let walletStep = false;
     setBusy(action + JSON.stringify(extra));
     try {
       const proof = await confirmStep();
@@ -120,7 +136,14 @@ export function Shipment({
       if (j.sign) {
         // The buyer pays from their own wallet: it shows them the transaction and signs it.
         setBusy(action + '-wallet');
-        const witnessSet = await signInWallet(j.sign);
+        walletStep = true;
+        const witnessSet = await toast
+          .promise(signInWallet(j.sign), {
+            loading: 'Check your wallet: it is asking you to approve the payment.',
+            success: 'Payment approved in your wallet. Sending it…',
+            error: (e: Error) => e.message,
+          })
+          .unwrap();
         const r2 = await fetch(`/api/shipments/${container}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -130,8 +153,16 @@ export function Shipment({
         if (!r2.ok) throw new Error(j.error);
       }
       setS(j);
+      toast.success(DONE[action] ?? 'Done');
     } catch (e) {
-      setErr((e as Error).message);
+      const m = (e as Error)?.message ?? '';
+      // The wallet step already showed its own message.
+      if (!walletStep)
+        toast.error(
+          /NotAllowed|timed out/i.test(m)
+            ? 'The fingerprint request was cancelled or timed out. Nothing was changed. Try again.'
+            : m || 'That did not work. Try again.'
+        );
     } finally {
       setBusy(null);
     }
@@ -164,12 +195,6 @@ export function Shipment({
           <p className="text-xs text-warn">
             Test mode: payments and records are not sent to the blockchain.{' '}
             <span className="proof">Add the demo wallet lines to .env to use Cardano Preprod.</span>
-          </p>
-        )}
-        {err && <p className="text-sm text-bad">{err}</p>}
-        {busy?.endsWith('-wallet') && (
-          <p role="status" className="text-sm text-ice">
-            Check your wallet: it is asking you to approve the payment.
           </p>
         )}
       </header>
@@ -567,7 +592,14 @@ function Btn({
       onClick={onClick}
       className={`rounded-lg bg-ice text-background font-medium disabled:opacity-50 ${small ? 'px-3 py-1 text-xs' : 'px-4 py-2.5 text-sm w-full sm:w-auto'}`}
     >
-      {busy ? 'Waiting for your confirmation…' : <>👆 {children}</>}
+      {busy ? (
+        <>
+          <span className="spinner mr-2" aria-hidden />
+          Waiting for your confirmation…
+        </>
+      ) : (
+        <>👆 {children}</>
+      )}
     </button>
   );
 }

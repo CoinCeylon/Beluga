@@ -2,6 +2,7 @@
 import { availableWallets, walletEnrol, walletSignIn } from '@/lib/cardano';
 import { checkInvite, enrol, me, signIn } from '@/lib/fingerprint';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 const HOME: Record<string, string> = {
   operator: '/operator',
@@ -23,7 +24,7 @@ export function SignIn({
   const [code, setCode] = useState(initialCode);
   const [invite, setInvite] = useState<{ roleName: string; org: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null); // the wallet being asked, for its button label
   const [wallets, setWallets] = useState<{ id: string; name: string; icon: string }[]>([]);
 
   const go = async () => {
@@ -39,29 +40,30 @@ export function SignIn({
     if (initialCode)
       checkInvite(initialCode)
         .then(setInvite)
-        .catch((e) => setErr(e.message));
+        .catch((e) => toast.error(e.message, { id: 'invite' }));
     return () => clearTimeout(t);
   }, [initialCode]);
 
-  const run = (f: () => Promise<unknown>) => async () => {
-    setErr(null);
-    setBusy(true);
-    try {
-      await f();
-      await go();
-    } catch (e) {
-      const m = (e as Error).message;
-      setErr(
-        /NotAllowed|cancel|timed out/i.test(m)
-          ? 'The fingerprint request was cancelled. Try again.'
-          : /declin|reject|refused|user/i.test(m) && m.length < 80
-            ? 'The wallet request was cancelled. Try again.'
-            : m
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Each way of signing in explains its own failures: a wallet problem is never reported as a fingerprint one.
+  const run =
+    (f: () => Promise<unknown>, how: 'fingerprint' | 'wallet' = 'fingerprint') =>
+    async () => {
+      setBusy(true);
+      try {
+        await f();
+        toast.success('Signed in');
+        await go();
+      } catch (e) {
+        const m = (e as Error)?.message ?? '';
+        toast.error(
+          how === 'fingerprint' && /NotAllowed|cancel|timed out/i.test(m)
+            ? 'The fingerprint request was cancelled or timed out. Try again.'
+            : m || 'Something went wrong. Try again.'
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-12 space-y-6">
@@ -90,13 +92,24 @@ export function SignIn({
           onClick={run(signIn)}
           className="w-full rounded-lg bg-ice/15 px-4 py-2.5 text-ice disabled:opacity-50"
         >
-          Sign in with fingerprint
+          {busy && !pending ? (
+            <>
+              <span className="spinner mr-2" aria-hidden />
+              Waiting for your fingerprint…
+            </>
+          ) : (
+            'Sign in with fingerprint'
+          )}
         </button>
         <WalletButtons
           wallets={wallets}
           busy={busy}
           verb="Sign in with"
-          onPick={(id) => run(() => walletSignIn(id))()}
+          pending={pending}
+          onPick={(id) => {
+            setPending(id);
+            void run(() => walletSignIn(id), 'wallet')().finally(() => setPending(null));
+          }}
         />
       </section>
 
@@ -120,11 +133,10 @@ export function SignIn({
           <button
             disabled={busy || code.replace(/[^A-Z0-9]/gi, '').length < 8}
             onClick={async () => {
-              setErr(null);
               try {
                 setInvite(await checkInvite(code));
               } catch (e) {
-                setErr((e as Error).message);
+                toast.error((e as Error).message);
               }
             }}
             className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50"
@@ -148,17 +160,16 @@ export function SignIn({
               wallets={wallets}
               busy={busy}
               verb="Or set up with"
-              onPick={(id) => run(() => walletEnrol(code, id))()}
+              pending={pending}
+              onPick={(id) => {
+                setPending(id);
+                void run(() => walletEnrol(code, id), 'wallet')().finally(() => setPending(null));
+              }}
               note="The wallet then also pays and gets paid for your company."
             />
           </div>
         )}
       </section>
-      {err && (
-        <p className="text-sm text-bad" role="alert">
-          {err}
-        </p>
-      )}
     </main>
   );
 }
@@ -167,12 +178,14 @@ export function SignIn({
 function WalletButtons({
   wallets,
   busy,
+  pending,
   verb,
   onPick,
   note,
 }: {
   wallets: { id: string; name: string; icon: string }[];
   busy: boolean;
+  pending: string | null;
   verb: string;
   onPick: (id: string) => void;
   note?: string;
@@ -196,7 +209,14 @@ function WalletButtons({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {w.icon && <img src={w.icon} alt="" className="h-5 w-5" />}
-            {verb} {w.name}
+            {pending === w.id ? (
+              <>
+                <span className="spinner" aria-hidden />
+                Waiting for {w.name}…
+              </>
+            ) : (
+              `${verb} ${w.name}`
+            )}
           </button>
         ))}
       </div>

@@ -5,6 +5,7 @@ import {
   Atkinson_Hyperlegible_Next,
   Barlow_Semi_Condensed,
 } from 'next/font/google';
+import { Toaster } from 'sonner';
 import './globals.css';
 
 // Body: Atkinson Hyperlegible Next, drawn for people with low vision; every 1/l/I and 0/O is distinct, which matters for
@@ -50,6 +51,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col">
         <DialogProvider>{children}</DialogProvider>
+        {/* Short messages (done, failed, waiting for the wallet) slide in here instead of shifting the page. */}
+        <Toaster
+          theme="dark"
+          position="top-center"
+          closeButton
+          visibleToasts={4}
+          toastOptions={{ className: 'beluga-toast' }}
+        />
       </body>
     </html>
   );
