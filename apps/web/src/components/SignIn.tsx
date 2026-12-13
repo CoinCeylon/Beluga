@@ -57,7 +57,7 @@ export function SignIn({
         const m = (e as Error)?.message ?? '';
         toast.error(
           how === 'fingerprint' && /NotAllowed|cancel|timed out/i.test(m)
-            ? 'The fingerprint request was cancelled or timed out. Try again.'
+            ? 'The fingerprint / PIN request was cancelled or timed out. Try again.'
             : m || 'Something went wrong. Try again.'
         );
       } finally {
@@ -95,10 +95,10 @@ export function SignIn({
           {busy && !pending ? (
             <>
               <span className="spinner mr-2" aria-hidden />
-              Waiting for your fingerprint…
+              Waiting for your fingerprint, face or PIN…
             </>
           ) : (
-            'Sign in with fingerprint'
+            'Sign in with fingerprint, face or PIN'
           )}
         </button>
         <WalletButtons
@@ -154,7 +154,7 @@ export function SignIn({
               onClick={run(() => enrol(code))}
               className="w-full rounded-lg bg-ice/15 px-4 py-2.5 text-ice disabled:opacity-50"
             >
-              Set up my fingerprint
+              Set up with fingerprint, face or PIN
             </button>
             <WalletButtons
               wallets={wallets}

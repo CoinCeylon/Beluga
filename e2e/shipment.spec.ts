@@ -24,7 +24,7 @@ async function enrol(browser: Browser, code: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await passkeys(page);
   await page.goto(`/signin?code=${code}`);
-  await page.getByRole('button', { name: 'Set up my fingerprint' }).click();
+  await page.getByRole('button', { name: 'Set up with fingerprint, face or PIN' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/signin'));
   return page;
 }
