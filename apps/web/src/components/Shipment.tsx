@@ -160,7 +160,7 @@ export function Shipment({
       if (!walletStep)
         toast.error(
           /NotAllowed|timed out/i.test(m)
-            ? 'The fingerprint request was cancelled or timed out. Nothing was changed. Try again.'
+            ? 'The fingerprint / PIN request was cancelled or timed out. Nothing was changed. Try again.'
             : m || 'That did not work. Try again.'
         );
     } finally {
