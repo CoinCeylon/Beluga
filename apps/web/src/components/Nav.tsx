@@ -11,7 +11,7 @@ export async function Nav({ active }: { active: 'live' | 'shipment' | 'insurer' 
   return (
     <nav className="mx-auto w-full max-w-[96rem] px-4 lg:px-8 pt-4 flex flex-wrap items-center justify-between gap-2">
       <Link href="/" aria-label="Beluga home" className="py-1">
-        <Wordmark className="h-8" />
+        <Wordmark className="h-10" />
       </Link>
       <div className="flex flex-wrap items-center gap-1">
         <Link href="/" className={cls(active === 'live')}>
