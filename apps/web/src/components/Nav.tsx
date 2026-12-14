@@ -29,7 +29,7 @@ export async function Nav({ active }: { active: 'live' | 'shipment' | 'insurer' 
           </Link>
         )}
         {me && (
-          <span className="ml-2 flex items-center gap-2 text-xs text-slate-400">
+          <span className="ml-2 flex flex-wrap items-center gap-2 text-xs text-slate-400 [&>*]:whitespace-nowrap">
             <ProofToggle />
             <span title={me.org} className="rounded bg-panel px-2 py-1">
               Signed in: {ROLE_NAME[me.role]}

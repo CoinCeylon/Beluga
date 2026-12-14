@@ -16,6 +16,8 @@
   --color-warn: #ff9f43;
   --color-bad: #ff6b6b;
   --color-ok: #46d3a0;
+  /* Tailwind's slate-500 is 3.2:1 on our panels; this one passes WCAG AA (4.5:1) on every panel shade. */
+  --color-slate-500: #8798b0;
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
   --font-mono: var(--font-code);
