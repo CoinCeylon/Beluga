@@ -126,12 +126,18 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 
 ## Screenshots
 
-All three come from real runs on Cardano Preprod (9 Dec 2026): every lock, handover anchor and
-settlement shown is an on-chain transaction.
+**Sign in.** One-click demo sign-in for each company on the hosted demo. The real flow uses invite
+codes and a fingerprint (passkey) or Cardano wallet per company.
 
-**Live container.** Three nodes agree, every reading verified, quality Good, shelf-life forecast.
+![Sign-in page with demo mode](docs/screenshots/signin.webp)
+
+**Live container.** Three sensors agree, every reading verified, cargo condition Good, shelf-life
+estimate and the payout the seller would get.
 
 ![Live container dashboard](docs/screenshots/dashboard.webp)
+
+The two screenshots below come from real runs on Cardano Preprod: every lock, handover anchor and
+settlement shown is an on-chain transaction.
 
 **Shipment and payment.** Agreement signed by all three parties, escrow locked, three handovers
 anchored, settlement 100% to the seller, and the evidence pack checked in the browser.
