@@ -8,7 +8,28 @@ their readings together. A reading only counts when at least two of the three no
 resulting record drives a Cardano escrow that pays the seller according to agreed refund bands, and
 a Midnight proof lets the buyer and insurer check compliance without seeing the raw log.
 
-Built for UniHack 2026 (CoinCeylon). Testnet only.
+Built for UniHack 2026 (CoinCeylon). Testnet only (Cardano Preprod, Midnight Preview).
+
+|                    |                                                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Demo video**     | [https://www.youtube.com/playlist?list=PLdxt78wWHMZU](https://www.youtube.com/playlist?list=PLdxt78wWHMZU)                                                                                      |
+| **Live demo**      | [https://beluga-fh3r.onrender.com/signin](https://beluga-fh3r.onrender.com/signin) (one-click demo sign-in per role; the free host sleeps when idle, so the first load can take up to a minute) |
+| **Adoption brief** | [docs/ADOPTION.md](docs/ADOPTION.md)                                                                                                                                                            |
+
+> **Sensors are simulated.** The three in-container nodes run as software (`packages/sim`) that
+> produces the same signed, hash-chained readings a real node would. No physical sensor hardware was
+> built for this submission. See [About the sensors](#about-the-sensors).
+
+## Who it is for
+
+- **Seafood exporters (sellers)** in Sri Lanka shipping frozen tuna, prawns and other seafood to the
+  EU, UK and Middle East in reefer containers, who today wait weeks for payment and lose disputes
+  they cannot prove.
+- **Buyers and importers**, who want to pay only for cargo that stayed within the agreed limit.
+- **Freight forwarders and shipping lines**, who need a record of who had custody when a problem
+  happened.
+- **Insurers and surveyors**, who need a tamper-proof claim file instead of competing logger
+  printouts.
 
 ### What it adds to what reefers already do
 
@@ -63,6 +84,42 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 | Times shown in Sri Lanka time (`NEXT_PUBLIC_BELUGA_TZ` to change); readings stay signed in UTC                                                                                                                                                                                                                             | Working                                                                                                |
 | Node tests T2–T9 (`pnpm field-tests`) and shared test vectors ([docs/test-vectors.json](docs/test-vectors.json))                                                                                                                                                                                                           | 7 of 7 pass on simulated nodes ([docs/tests.md](docs/tests.md))                                        |
 
+## Cardano and Midnight integration
+
+**Cardano (Preprod).**
+
+- An **Aiken escrow validator** (`contracts/aiken`) holds the buyer's payment. To settle, it checks
+  on-chain that at least two of the three sensor nodes signed the voyage summary (ed25519), then
+  pays the seller by the agreed payout band and refunds the rest to the buyer. A reclaim path
+  returns the funds to the buyer after the deadline. 15 Aiken tests.
+- **Handover reports** (packing, loading, delivery, refusals) are hashed and anchored on Cardano as
+  transaction metadata, so no party can edit them later.
+- Transactions are built with **Mesh** and submitted through **Koios** (no API key). Companies can
+  pay and get paid from their own **CIP-30 wallet** (Lace, Eternl), proven by a CIP-8 signature.
+- Script address: `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6ggrdmce78ddfqm7smt6`.
+
+**Midnight (Preview).**
+
+- A **Compact contract** (`contracts/midnight`) proves in zero knowledge that every reading in a
+  batch stayed within the agreed limit. The buyer and insurer see "compliant" and the proof, not the
+  raw temperature log, which stays private to the seller.
+- Deployed on Midnight Preview (contract `f2021366b826…`); `pnpm prove <evidence pack>` proves a
+  whole voyage batch by batch and the app shows "N of M batches proven".
+
+## Sustainability
+
+- **Less food waste.** Spoiled seafood is often found only at the destination. Live alerts (warming
+  trend, door open, compressor failure) give the crew time to act, and the shelf-life forecast shows
+  how much quality life is left.
+- **Fair, fast payment for small exporters.** Payment is released by the evidence instead of after
+  weeks of argument, which protects the cash flow of small Sri Lankan exporters.
+- **Low cost and low energy.** It reuses the reefer's existing power and data, needs only small
+  sensor nodes, and settles on Cardano, a proof-of-stake chain with very low energy use per
+  transaction.
+- **Business model.** A per-container fee (paid by the exporter or bundled by the forwarder) and an
+  insurer subscription for claim files. The design extends to other cold cargo such as fruit,
+  vaccines and dairy. More in [docs/ADOPTION.md](docs/ADOPTION.md).
+
 ## Screenshots
 
 All three come from real runs on Cardano Preprod (9 Dec 2026): every lock, handover anchor and
@@ -114,27 +171,66 @@ flowchart LR
 
 ## About the sensors
 
-For this hackathon the three in-container nodes are **simulated** (`packages/sim`). The simulator
-runs on a laptop or a Raspberry Pi 4 and produces exactly what real nodes would: ed25519-signed
-readings, a blake2b hash chain per node, peer countersignatures, and an offline outbox. The
-production design uses three Raspberry Pis with probes in a self-regulated case; see `docs/`.
+For this submission the three in-container nodes are **simulated** (`packages/sim`). No physical
+sensors were built. The simulator produces exactly what real nodes would: ed25519-signed readings, a
+blake2b hash chain per node, peer countersignatures and an offline outbox. It also plays failure
+scenarios: door open, compressor failure, tampered node, dead node and loss of signal at sea.
 
-**Real sensors drop in.** The server only checks signatures and hash chains, so a real node can
-replace a simulated one at any time. On a Raspberry Pi with DS18B20 probes,
-`HW_NODES="A:ds18b20" pnpm sim` makes node A read a real probe while B and C stay simulated and
-follow it, so a real warm-up shows as a real excursion. An ESP32 can also join by sending the same
-signed payload. Parts, wiring, Pi setup, demo-day checklist and the payload format:
-[docs/HARDWARE-NODE.md](docs/HARDWARE-NODE.md).
+The server only checks signatures and hash chains, so a real node can replace a simulated one
+without changes to the app. The intended hardware (Raspberry Pi or ESP32 nodes with temperature
+probes) and the payload format are described in [docs/HARDWARE-NODE.md](docs/HARDWARE-NODE.md); it
+has not been tested on real hardware yet.
 
-## Run it
+## Quick try (no install)
 
-Requires Node.js 22.12 or newer (22 LTS or 24) and pnpm. No VPS is needed: everything runs on one
-laptop, and Cardano Preprod is reached through Koios, which needs no API key.
+1. Open the [live demo](https://beluga-fh3r.onrender.com/signin). Wait up to a minute if the host
+   was asleep.
+2. Pick a role with the one-click demo buttons (operator, seller, forwarder, buyer, insurer).
+3. **Dashboard:** three nodes, live temperature, 3D reefer view and route.
+4. **Shipment:** the seller proposes terms, the forwarder and buyer sign, the buyer locks the
+   payment, each handover is confirmed, then the voyage is settled with Cardanoscan links.
+5. **Operator > Demo control:** tamper with node C and watch it get outvoted, or start a failure
+   voyage to see the refund case and the insurer's claim file.
+
+## Run it locally
+
+**Requirements:** Node.js 22.12 or newer (22 LTS or 24), pnpm 10 (`npm install -g pnpm`), Git. No
+API keys or VPS are needed: Cardano Preprod is reached through Koios.
+
+**1. Install**
 
 ```bash
+git clone https://github.com/CoinCeylon/Beluga.git
+cd Beluga
 pnpm install
-pnpm dev          # app on http://localhost:3000
-pnpm sim          # in a second terminal: three simulated nodes
+```
+
+**2. Configure (optional)**
+
+```bash
+cp .env.example .env
+```
+
+Every setting is explained in [.env.example](.env.example). With no `.env` the app runs the whole
+flow and labels chain steps "not on chain". For one-click demo sign-in like the hosted demo, set
+`BELUGA_DEMO_MODE=1`. For real Preprod transactions, see [Cardano Preprod](#cardano-preprod).
+
+**3. Run**
+
+```bash
+pnpm dev          # terminal 1: app on http://localhost:3000
+pnpm sim          # terminal 2: three simulated sensor nodes
+```
+
+Open http://localhost:3000/signin.
+
+**4. Test**
+
+```bash
+pnpm test                       # unit tests for every package (core, sim, chain, web)
+pnpm exec playwright install chromium   # once
+pnpm e2e                        # end-to-end browser tests (starts the app and simulator itself)
+cd contracts/aiken && aiken check       # 15 escrow validator tests (needs Aiken)
 ```
 
 **First sign-in.** Each company has its own account. On first start the app prints an operator setup
@@ -150,9 +246,8 @@ As the operator, use the **Demo control** panel to open the door, fail the compr
 or kill a node, or lose signal at sea. Scripts that drive the demo (`pnpm field-tests`,
 `pnpm prove --post`) need `BELUGA_OPERATOR_TOKEN` set to the same value as the app's `.env`.
 
-**Always-on hosting.** To give judges a link that works when the laptop is off, run the app, the
-simulator and HTTPS on one free VM with `docker compose up -d --build`. Step by step (Azure for
-Students, no card needed): [docs/HOSTING.md](docs/HOSTING.md).
+**Docker.** `docker compose up -d --build` runs the app, the simulator and HTTPS in one stack. The
+same image runs the hosted demo on Render. Details: [docs/HOSTING.md](docs/HOSTING.md).
 
 Optional MQTT: `docker compose -f infra/docker-compose.yml up -d`, then run the simulator with
 `MQTT_URL=mqtt://localhost:1883`.
@@ -194,7 +289,7 @@ apps/web         Next.js app: ingest API, live dashboard, shipment flow (agreeme
 packages/chain   Cardano Preprod transactions for the escrow (Mesh + Koios)
 packages/core    Canonical JSON, ed25519, blake2b, 2-of-3 agreement, risk scoring (shared)
 packages/sim     Simulator for the three in-container nodes
-contracts/aiken  Cardano escrow (in progress)
+contracts/aiken  Cardano escrow validator (Aiken, 15 tests)
 contracts/midnight  Midnight compliance contract (deployed on Preview)
 infra            Optional MQTT broker
 ```
@@ -250,26 +345,14 @@ time-temperature tolerance approach for frozen food). HQL values are demo figure
 
 ## Hackathon submission (UniHack 2026)
 
-| Requirement                 | Where                                                                                                                                              |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public repo, Apache 2.0     | This repo, [LICENSE](LICENSE)                                                                                                                      |
-| Testnet only                | Cardano Preprod and Midnight Preview; no mainnet keys or funds anywhere                                                                            |
-| No secrets in the repo      | Demo wallets live in the git-ignored `.env` (template: [.env.example](.env.example)). `pnpm check:secrets` scans every tracked file and runs in CI |
-| README                      | This file                                                                                                                                          |
-| Live demo                   | _Hosted link added after deploy_ ([docs/HOSTING.md](docs/HOSTING.md))                                                                              |
-| Demo video (2 to 4 minutes) | _Link added after recording_                                                                                                                       |
-| Adoption brief              | [docs/ADOPTION.md](docs/ADOPTION.md)                                                                                                               |
-
-### Recording the demo
-
-1. `pnpm build`, then `pnpm start`, `pnpm sim` and (for the phone) `pnpm tunnel` in three terminals.
-2. Dashboard: three nodes verified, live temperature, 3D reefer view and route.
-3. Shipment: seller proposes, forwarder and buyer sign with a fingerprint, buyer locks tADA in the
-   escrow.
-4. Demo control: tamper with node C and show it is outvoted by A and B.
-5. Confirm the handovers, wait for arrival, settle, and open the Cardanoscan links.
-6. Download the evidence pack and run `pnpm verify-evidence <file> --online`.
-7. Insurer tab, then "Start a failure voyage" for the refund case.
+| Requirement             | Where                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Public repo, Apache 2.0 | This repo, [LICENSE](LICENSE)                                                                              |
+| Testnet only            | Cardano Preprod and Midnight Preview; no mainnet keys or funds anywhere                                    |
+| No secrets in the repo  | Wallets live in the git-ignored `.env`; `pnpm check:secrets` scans every file in CI                        |
+| Demo video              | [https://www.youtube.com/playlist?list=PLdxt78wWHMZU](https://www.youtube.com/playlist?list=PLdxt78wWHMZU) |
+| Live demo               | [https://beluga-fh3r.onrender.com/signin](https://beluga-fh3r.onrender.com/signin)                         |
+| Adoption brief          | [docs/ADOPTION.md](docs/ADOPTION.md)                                                                       |
 
 ## Contributing
 
