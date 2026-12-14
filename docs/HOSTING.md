@@ -23,6 +23,30 @@ Encrypt). They use about 350 MB of memory together.
 | Hugging Face Spaces          | No           | Docker Spaces stopped being free for new accounts in 2026.                                                                                                            |
 | Laptop + `pnpm tunnel`       | Stage only   | Works on stage, but the link changes every time and dies when the laptop sleeps.                                                                                      |
 
+## Fastest: Render free (GitHub sign-in, no card, about 15 minutes)
+
+The link never changes and nobody's laptop has to be on. Two catches: the free service sleeps after
+15 minutes without visitors (the next visit shows a loading page for about a minute), and its disk
+is wiped when it sleeps or redeploys. Beluga copes with both: on wake-up the simulator starts a
+fresh voyage, and a fixed operator code (`BELUGA_OPERATOR_CODE`) lets you or a judge sign in again.
+
+1. Sign in at <https://dashboard.render.com> with GitHub.
+2. _New → Web Service → Public Git Repository_, paste `https://github.com/CoinCeylon/beluga`, branch
+   `main`.
+3. Language **Docker**, instance type **Free**, region **Singapore**.
+4. Environment variables:
+   - `RUN_SIM` = `1` (runs the simulator inside the same service)
+   - `BELUGA_OPERATOR_CODE` = a code you choose, for example `BELUGA-JUDGE-2026`
+   - `BUYER_MNEMONIC`, `SELLER_MNEMONIC`, `FORWARDER_MNEMONIC` = the three Preprod phrases from
+     `demo-wallets.env` (leave all three out to run without Cardano)
+   - `BELUGA_REEFER_KEY` = any long random text (turns on the reefer feed)
+   - `BELUGA_OPERATOR_TOKEN` = any long random text
+5. _Deploy Web Service_. The first build takes about 10 minutes. The link is
+   `https://<name>.onrender.com`; check `/api/health`, then open `/signin` and enter the operator
+   code.
+
+Put the link and the operator code in the submission notes so judges can sign in.
+
 ## Steps on Azure for Students (about 30 minutes)
 
 1. **Get the subscription.** Go to <https://azure.microsoft.com/free/students>, choose _Start free_
