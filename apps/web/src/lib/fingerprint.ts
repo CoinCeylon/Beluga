@@ -19,10 +19,20 @@ export async function fingerprint() {
 }
 
 /** Proof for one step, the same way this browser signed in: `{ assertion }` (fingerprint) or `{ walletProof }`. */
-export async function confirmStep(): Promise<{ assertion: unknown } | { walletProof: unknown }> {
-  return signInMethod() === 'wallet'
+export async function confirmStep(): Promise<
+  { assertion: unknown } | { walletProof: unknown } | { demo: true }
+> {
+  const m = signInMethod();
+  if (m === 'demo') return { demo: true };
+  return m === 'wallet'
     ? { walletProof: await walletConfirm() }
     : { assertion: await fingerprint() };
+}
+
+/** Hosted demo for judges: sign in as one company with no fingerprint (only when the site allows it). */
+export async function demoSignIn(role: string) {
+  await call({ step: 'demo', role });
+  rememberMethod('demo');
 }
 
 /** What an invite code is for, before enrolling. */

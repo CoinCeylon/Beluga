@@ -163,6 +163,30 @@ export function revokeAccount(id: string) {
   });
 }
 
+// ---- demo mode ----------------------------------------------------------------------------------
+
+/** BELUGA_DEMO_MODE=1 (hosted demo for judges): one-click sign-in as any company, steps need no fingerprint. */
+export const demoMode = () => process.env.BELUGA_DEMO_MODE === '1';
+export const DEMO_ROLES: AccountRole[] = ['seller', 'forwarder', 'buyer', 'insurer', 'operator'];
+
+/** The account for a role, created on first use. Only in demo mode. */
+export function demoAccount(role: string): Account {
+  if (!demoMode()) throw new AuthError('Demo sign-in is off on this site', 403);
+  if (!DEMO_ROLES.includes(role as AccountRole)) throw new Error('Unknown role');
+  const r = role as AccountRole;
+  const existing = db.prepare('SELECT id, role, org FROM accounts WHERE role=?').get(r) as
+    Account | undefined;
+  if (existing) return existing;
+  const a = { id: randomUUID(), role: r, org: ORG[r] };
+  db.prepare('INSERT INTO accounts (id, role, org, created_at) VALUES (?,?,?,?)').run(
+    a.id,
+    a.role,
+    a.org,
+    now()
+  );
+  return a;
+}
+
 // ---- sessions -----------------------------------------------------------------------------------
 
 /** Starts a session and returns the Set-Cookie header value. */

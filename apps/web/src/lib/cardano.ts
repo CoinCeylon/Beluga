@@ -205,9 +205,11 @@ async function prove(walletId: string | undefined, step: 'wallet-nonce' | 'act-w
 
 const METHOD = 'beluga-auth';
 /** How this browser signed in, so each step is confirmed the same way (fingerprint or wallet). */
-export const signInMethod = () =>
-  typeof window !== 'undefined' && localStorage.getItem(METHOD) === 'wallet' ? 'wallet' : 'passkey';
-export const rememberMethod = (m: 'wallet' | 'passkey') => localStorage.setItem(METHOD, m);
+export const signInMethod = (): 'wallet' | 'passkey' | 'demo' => {
+  const m = typeof window !== 'undefined' ? localStorage.getItem(METHOD) : null;
+  return m === 'wallet' || m === 'demo' ? m : 'passkey';
+};
+export const rememberMethod = (m: 'wallet' | 'passkey' | 'demo') => localStorage.setItem(METHOD, m);
 
 /** Sign in with a wallet the company already linked. */
 export async function walletSignIn(walletId: string) {

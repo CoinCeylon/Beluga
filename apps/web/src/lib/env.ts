@@ -27,6 +27,7 @@ export function checkEnv() {
         : given.length === 3
           ? 'preprod'
           : 'off (no demo wallets)',
+    demoMode: e.BELUGA_DEMO_MODE === '1' ? 'on (one-click sign-in, no fingerprint)' : 'off',
     reeferIntegration: set('BELUGA_REEFER_KEY') ? 'on' : 'off',
     operatorToken: set('BELUGA_OPERATOR_TOKEN') ? 'set' : 'not set',
     logLevel: e.LOG_LEVEL ?? 'info',

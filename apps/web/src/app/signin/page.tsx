@@ -1,5 +1,5 @@
 import { SignIn } from '@/components/SignIn';
-import { ensureOperatorInvite, hasOperator } from '@/lib/auth';
+import { demoMode, ensureOperatorInvite, hasOperator } from '@/lib/auth';
 
 export const metadata = { title: 'Beluga · sign in' };
 export const dynamic = 'force-dynamic';
@@ -11,5 +11,12 @@ export default async function Page({
 }) {
   const q = await searchParams;
   ensureOperatorInvite();
-  return <SignIn next={q.next ?? null} code={q.code ?? ''} firstRun={!hasOperator()} />;
+  return (
+    <SignIn
+      next={q.next ?? null}
+      code={q.code ?? ''}
+      firstRun={!hasOperator() && !demoMode()}
+      demo={demoMode()}
+    />
+  );
 }

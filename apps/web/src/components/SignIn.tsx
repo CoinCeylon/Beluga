@@ -1,8 +1,16 @@
 'use client';
 import { availableWallets, walletEnrol, walletSignIn } from '@/lib/cardano';
-import { checkInvite, enrol, me, signIn } from '@/lib/fingerprint';
+import { checkInvite, demoSignIn, enrol, me, signIn } from '@/lib/fingerprint';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+
+const DEMO_BUTTONS = [
+  ['seller', 'Seller (Negombo)'],
+  ['forwarder', 'Freight forwarder'],
+  ['buyer', 'Buyer (Rotterdam)'],
+  ['insurer', 'Insurer (view only)'],
+  ['operator', 'Operator (demo control)'],
+] as const;
 
 const HOME: Record<string, string> = {
   operator: '/operator',
@@ -16,10 +24,12 @@ export function SignIn({
   next,
   code: initialCode,
   firstRun,
+  demo = false,
 }: {
   next: string | null;
   code: string;
   firstRun: boolean;
+  demo?: boolean;
 }) {
   const [code, setCode] = useState(initialCode);
   const [invite, setInvite] = useState<{ roleName: string; org: string } | null>(null);
@@ -73,6 +83,28 @@ export function SignIn({
           Each company has its own account. You only see and sign your own steps.
         </p>
       </header>
+
+      {demo && (
+        <section className="panel border-ice/50 p-5 space-y-3">
+          <h2>Try it now (judges and reviewers)</h2>
+          <p className="text-sm text-slate-400">
+            One click, no code and no fingerprint. Pick a company; come back to this page to switch.
+            The real flow uses invite codes and a fingerprint or Cardano wallet per company.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {DEMO_BUTTONS.map(([role, label]) => (
+              <button
+                key={role}
+                disabled={busy}
+                onClick={run(() => demoSignIn(role))}
+                className="rounded-lg bg-ice/15 px-3 py-2.5 text-sm text-ice disabled:opacity-50"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {firstRun && (
         <p className="panel border-warn/50 p-4 text-sm">
