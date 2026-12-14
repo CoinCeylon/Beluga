@@ -86,7 +86,7 @@ export function SignIn({
 
       {demo && (
         <section className="panel border-ice/50 p-5 space-y-3">
-          <h2>Try it now (judges and reviewers)</h2>
+          <h2>Try it now (Demo Mode)</h2>
           <p className="text-sm text-slate-400">
             One click, no code and no fingerprint. Pick a company; come back to this page to switch.
             The real flow uses invite codes and a fingerprint or Cardano wallet per company.
