@@ -119,6 +119,9 @@ Escrow script address (Preprod): `addr_test1wzjulyswgfnrhgtkwumquhww3t7v7d9jf6gg
 - **Business model.** A per-container fee (paid by the exporter or bundled by the forwarder) and an
   insurer subscription for claim files. The design extends to other cold cargo such as fruit,
   vaccines and dairy. More in [docs/ADOPTION.md](docs/ADOPTION.md).
+- **Project Vision and Future Scope**
+  Beluga aims to evolve into a configurable cold-chain evidence platform for pharmaceuticals, fresh produce, dairy products, tea, and other temperature-sensitive cargo.
+  Future expansion would require product-specific temperature thresholds, validated quality-risk models, calibrated physical sensors, and industry-specific compliance requirements.
 
 ## Screenshots
 
