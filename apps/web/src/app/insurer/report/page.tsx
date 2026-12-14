@@ -43,7 +43,10 @@ export default async function Report({
       </div>
 
       <header className="border-b border-slate-300 pb-4">
-        <p className="text-sm text-sky-800">Beluga cold-chain claim report</p>
+        <div className="flex items-end gap-3">
+          <img src="/brand/beluga-wordmark-ink.svg" alt="Beluga" className="h-7 w-auto" />
+          <p className="text-sm text-slate-600">cold-chain claim report</p>
+        </div>
         <h1 className="mt-1 text-2xl font-semibold">
           Container <span className="num">{container}</span>
         </h1>
@@ -172,7 +175,7 @@ export default async function Report({
 function Fig({ k, v }: { k: string; v: string }) {
   return (
     <div className="rounded border border-slate-300 p-2">
-      <p className="text-[11px] text-slate-500">{k}</p>
+      <p className="text-[0.65rem] text-slate-500">{k}</p>
       <p className="mt-0.5 font-semibold">{v}</p>
     </div>
   );

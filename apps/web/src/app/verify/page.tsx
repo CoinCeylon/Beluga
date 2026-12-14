@@ -1,3 +1,4 @@
+import { Wordmark } from '@/components/Wordmark';
 import { verifyReading } from '@/lib/queries';
 import { localTime, TZ_LABEL } from '@/lib/time';
 import { isWitnessLevel, WITNESS_LEVELS, type WitnessLevel } from '@beluga/core';
@@ -25,7 +26,10 @@ export default async function Verify({
 
   return (
     <main className="mx-auto max-w-md px-4 py-8 space-y-4">
-      <p className="text-sm text-ice">🐋 Beluga reading check</p>
+      <div className="flex items-end gap-3">
+        <Wordmark className="h-7" />
+        <span className="text-sm text-slate-400">reading check</span>
+      </div>
       <div className={`panel p-5 ${ok ? 'border-ok/50' : 'border-bad/50'}`}>
         <p className={`text-2xl font-semibold ${ok ? 'text-ok' : 'text-bad'}`}>
           {ok ? '✓ Genuine reading' : r ? '✗ Does not match' : '✗ Reading not found'}
@@ -53,8 +57,8 @@ export default async function Verify({
             v={`${v.riskSoFar.band} · ${v.riskSoFar.degreeMinutes} degree-minutes over`}
           />
           {v.sealNo && <Row k="Container seal at packing" v={v.sealNo} />}
-          <p className="num text-[11px] text-slate-500 break-all">hash {String(r.hash)}</p>
-          <p className="num text-[11px] text-slate-500 break-all">node key {v.pubkey}</p>
+          <p className="num text-[0.65rem] text-slate-500 break-all">hash {String(r.hash)}</p>
+          <p className="num text-[0.65rem] text-slate-500 break-all">node key {v.pubkey}</p>
         </div>
       )}
       {(v.anchors.length > 0 || v.agreement) && (

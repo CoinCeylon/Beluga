@@ -3,6 +3,7 @@ import { availableWallets, walletEnrol, walletSignIn } from '@/lib/cardano';
 import { checkInvite, demoSignIn, enrol, me, signIn } from '@/lib/fingerprint';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { Wordmark } from './Wordmark';
 
 const DEMO_BUTTONS = [
   ['seller', 'Seller (Negombo)'],
@@ -78,7 +79,8 @@ export function SignIn({
   return (
     <main className="mx-auto w-full max-w-md px-4 py-12 space-y-6">
       <header className="space-y-1">
-        <h1 className="text-3xl">🐋 Sign in to Beluga</h1>
+        <Wordmark className="h-12 mb-4" />
+        <h1 className="text-3xl">Sign in</h1>
         <p className="text-sm text-slate-400">
           Each company has its own account. You only see and sign your own steps.
         </p>
