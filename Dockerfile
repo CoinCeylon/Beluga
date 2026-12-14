@@ -24,4 +24,4 @@ ENV NODE_ENV=production \
     SIM_DATA=/sim-data \
     PORT=3000
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["sh", "deploy/start.sh"]
