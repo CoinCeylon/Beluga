@@ -1,4 +1,4 @@
-import { AuthError, authError, requireAccount } from '@/lib/auth';
+import { AuthError, authError, demoMode, requireAccount } from '@/lib/auth';
 import { addManualReading, countersignManualReading } from '@/lib/manual';
 import { verifyPasskey } from '@/lib/passkey';
 import type { Role, StageId } from '@/lib/roles';
@@ -45,6 +45,7 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
     terms?: Partial<TermsInput>;
     witnessSet?: string;
     walletProof?: Partial<WalletProof>;
+    demo?: boolean;
     tempC?: number;
     note?: string;
     readingId?: number;
@@ -61,7 +62,9 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
       await submitSigned(id, account.id, body.witnessSet);
       return Response.json(await shipment(id));
     }
-    if (body.walletProof) {
+    if (demoMode() && body.demo === true) {
+      // Hosted demo for judges: the one-click demo accounts confirm steps without a fingerprint.
+    } else if (body.walletProof) {
       // Confirmed with the company's linked wallet instead of a fingerprint.
       const w = await verifyWalletProof(body.walletProof, account.id);
       if (accountIdForWallet(w.pkh) !== account.id)

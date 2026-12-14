@@ -2,6 +2,7 @@ import {
   accountForInvite,
   accountFromRequest,
   cookieToken,
+  demoAccount,
   endSession,
   ensureOperatorInvite,
   normCode,
@@ -137,6 +138,15 @@ async function handlePOST(req: Request) {
         const a = accountFromRequest(req);
         if (!a) return Response.json({ error: 'Sign in first' }, { status: 401 });
         return Response.json(await authenticationOptions(req, `act:${a.id}`, a.id));
+      }
+      // Hosted demo for judges (BELUGA_DEMO_MODE=1): sign in as any company with one click.
+      case 'demo': {
+        const a = demoAccount(String((body as { role?: string }).role ?? ''));
+        log.info('demo sign-in', { account: a.id, role: a.role });
+        return Response.json(
+          { ok: true, role: a.role },
+          { headers: { 'set-cookie': startSession(req, a.id) } }
+        );
       }
       case 'signout':
         return Response.json(
