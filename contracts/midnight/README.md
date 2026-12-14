@@ -18,8 +18,7 @@ MSKU7654321, 12 readings at or below −18 °C):
 - Deploy tx: `0072777cd0cf81776c38251858c453a1be69278905cd27efe4bd504f524236ae03`
 - Proof tx: `000dfe9b91a636dcc8fd9834976939f0c2fb471c035c462e7cd604332deead640a`
 
-Deploy steps (Windows laptop; the cloud build box can't open the WebSockets the wallet needs):
-[DEPLOY.md](DEPLOY.md).
+Deploy steps (needs Docker for the proof server): [DEPLOY.md](DEPLOY.md).
 
 Known limit: the circuit does not yet check the nodes' signatures over the batch, so the prover is
 trusted to feed the real readings. Checking ed25519 signatures inside the circuit is the next step.

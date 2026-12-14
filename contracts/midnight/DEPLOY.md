@@ -1,7 +1,7 @@
-# Deploying the Beluga contract to Midnight Preview (Windows laptop)
+# Deploying the Beluga contract to Midnight Preview
 
-The cloud build box can't open WebSockets, which the Midnight wallet needs, so the deploy runs on a
-laptop.
+The Midnight wallet syncs over WebSockets and the proof server runs in Docker, so deploy from a
+machine with Docker Desktop (Windows, macOS or Linux).
 
 ## Once
 

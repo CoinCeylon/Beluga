@@ -19,7 +19,7 @@ export function MidnightProofs({
         without seeing the readings themselves (on Midnight). Not run for this voyage yet.
         <span className="proof">
           {' '}
-          Run <span className="hash">pnpm prove</span> from the laptop; contract{' '}
+          Run <span className="hash">pnpm prove</span> with the Midnight proof server; contract{' '}
           <span className="hash">{LIVE_CONTRACT.slice(0, 10)}…</span> on Midnight Preview.
         </span>
       </p>

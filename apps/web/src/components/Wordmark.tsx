@@ -1,5 +1,5 @@
 // The Beluga logo: "beluga" in Fredoka SemiBold (outlined in the SVG, so it never waits on a font) where the l rises
-// into a beluga's tail fluke, diving. Rules for using it: docs/BRAND.md.
+// into a beluga's tail fluke, diving.
 export function Wordmark({
   className = 'h-7',
   variant = 'dark',
