@@ -2,15 +2,16 @@ import { currentAccount, ROLE_NAME } from '@/lib/auth';
 import Link from 'next/link';
 import { ProofToggle } from './ProofToggle';
 import { SignOutButton } from './SignOutButton';
+import { Wordmark } from './Wordmark';
 
 export async function Nav({ active }: { active: 'live' | 'shipment' | 'insurer' | 'operator' }) {
   const me = await currentAccount();
   const cls = (on: boolean) =>
     `px-3 py-1.5 rounded-full text-sm ${on ? 'bg-ice/15 text-ice' : 'text-slate-400 hover:text-foreground'}`;
   return (
-    <nav className="mx-auto w-full max-w-7xl px-4 pt-4 flex flex-wrap items-center justify-between gap-2">
-      <Link href="/" className="font-display text-xl font-semibold">
-        🐋 Beluga
+    <nav className="mx-auto w-full max-w-[96rem] px-4 lg:px-8 pt-4 flex flex-wrap items-center justify-between gap-2">
+      <Link href="/" aria-label="Beluga home" className="py-1">
+        <Wordmark className="h-8" />
       </Link>
       <div className="flex flex-wrap items-center gap-1">
         <Link href="/" className={cls(active === 'live')}>

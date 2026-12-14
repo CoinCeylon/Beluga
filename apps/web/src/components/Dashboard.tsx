@@ -82,7 +82,7 @@ export function Dashboard({
   const lastReading = snap?.readings.at(-1);
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8 space-y-5">
+    <main className="mx-auto w-full max-w-[96rem] px-4 lg:px-8 py-6 md:py-8 space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl md:text-4xl">
@@ -222,7 +222,7 @@ export function Dashboard({
                           : ', reading FAILED the check'
                         : ', no data yet'}
                     </p>
-                    <p className="proof text-[11px] text-slate-500 truncate">
+                    <p className="proof text-[0.65rem] text-slate-500 truncate">
                       {p
                         ? `sig ${p.sig_ok ? '✓' : '✗'}, chain ${p.chain_ok ? '✓' : '✗'}, ${p.attested}/2 countersigned, case ${p.case_c.toFixed(0)} °C, key `
                         : ''}
@@ -265,11 +265,11 @@ export function Dashboard({
                       {r.setpoint_c != null ? `, set to ${r.setpoint_c.toFixed(0)} °C` : ''}
                       {r.alarms.length ? `, alarm: ${r.alarms.join(', ')}` : ''}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[0.65rem] text-slate-500">
                       Not one of the three sensors, so it doesn&apos;t vote. Shown as a second
                       witness.
                     </p>
-                    <p className="proof text-[11px] text-slate-500 truncate">
+                    <p className="proof text-[0.65rem] text-slate-500 truncate">
                       source {r.source}, supply {r.supply_c?.toFixed(1) ?? '–'}, return{' '}
                       {r.return_c?.toFixed(1) ?? '–'}, at {localTime(r.ts)}
                     </p>
@@ -345,7 +345,7 @@ function Stat({
       <p className="text-sm text-slate-400">{label}</p>
       <p className={`font-display font-semibold num text-2xl md:text-3xl mt-1 ${tone}`}>{value}</p>
       <p className="text-xs text-slate-400 mt-1">{sub}</p>
-      {proof && <p className="proof text-[11px] text-slate-500 mt-0.5">{proof}</p>}
+      {proof && <p className="proof text-[0.65rem] text-slate-500 mt-0.5">{proof}</p>}
     </div>
   );
 }
@@ -405,7 +405,7 @@ function TempHero({
           style={{ left: `${pos}%` }}
         />
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+      <div className="mt-1 flex justify-between text-[0.65rem] text-slate-500">
         <span>colder</span>
         <span>limit</span>
         <span>warmer</span>

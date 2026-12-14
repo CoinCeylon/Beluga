@@ -47,7 +47,7 @@ export function Operator({ myId }: { myId: string }) {
     `${typeof location === 'undefined' ? '' : location.origin}/signin?code=${code}`;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
+    <main className="mx-auto w-full max-w-4xl px-4 lg:px-8 py-6 space-y-4">
       <header>
         <h1 className="text-3xl">Companies and access</h1>
         <p className="text-sm text-slate-400">
