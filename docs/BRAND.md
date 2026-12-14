@@ -1,35 +1,37 @@
 # Beluga brand book
 
-Beluga is a shared temperature record for frozen seafood in reefer containers. The brand comes from
-that world: a harbour at night, the cold of the hold, and the hi-vis orange of a life ring or a
-safety vest. It should feel like a tool on the quayside: calm, legible, trustworthy, never flashy.
+Beluga keeps a tamper-proof record of frozen seafood in reefer containers that the seller,
+forwarder, buyer and insurer share and no single company can change. The brand comes from that
+world: a harbour at night, the cold of the hold, and the hi-vis orange of a life ring or a safety
+vest. It should feel like a tool on the quayside: calm, legible, secure, never flashy.
 
-## The wordmark
+## The logo
 
-![Beluga wordmark](brand/beluga-wordmark-on-ink.svg)
+![Beluga logo](brand/beluga-logo-on-ink.svg)
 
-`beluga` in lowercase Barlow Semi Condensed Bold, sitting on a **waterline ruler**. The ruler is a
-thermometer scale laid flat; the **orange tick is the agreed temperature limit**, the one line the
-cargo must stay on the right side of. The descender of the `g` dips below the waterline, like the
-whale.
+`beluga` in lowercase Fredoka SemiBold, where the **l rises into a beluga's tail fluke**, as if the
+whale is diving. The rounded letters keep it friendly for the people who use it on the quayside; the
+tail makes the name unmistakable. The tail is glacier blue, the rest is foam white.
 
-| File                                                                   | Use                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------ |
-| [`brand/beluga-wordmark.svg`](brand/beluga-wordmark.svg)               | On the dark app background (default)       |
-| [`brand/beluga-wordmark-on-ink.svg`](brand/beluga-wordmark-on-ink.svg) | Slides, social posts (includes background) |
-| [`brand/beluga-wordmark-ink.svg`](brand/beluga-wordmark-ink.svg)       | On white: printed claim reports, letters   |
-| [`brand/icon.svg`](brand/icon.svg)                                     | App icon, favicon, avatar                  |
+| File                                                           | Use                                            |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| [`brand/beluga-logo.svg`](brand/beluga-logo.svg)               | On the dark app background (default)           |
+| [`brand/beluga-logo-on-ink.svg`](brand/beluga-logo-on-ink.svg) | Slides, social posts (includes background)     |
+| [`brand/beluga-logo-ink.svg`](brand/beluga-logo-ink.svg)       | On white: printed claim reports, letters       |
+| [`brand/icon.svg`](brand/icon.svg)                             | App icon, favicon: the tail diving into a wave |
 
-In the app, use the `<Wordmark />` component (`apps/web/src/components/Wordmark.tsx`). The letters
-are outlines, so the logo looks the same before the web fonts load.
+In the app, use the `<Wordmark />` component (`apps/web/src/components/Wordmark.tsx`;
+`variant="ink"` on white). The letters are outlines, so the logo looks the same before the web fonts
+load.
 
 **Rules**
 
 - Keep clear space around it equal to the height of the `e`.
 - Smallest size: 24 px tall on screen, 8 mm in print. Below that, use the icon.
-- Don't recolour the letters, stretch them, add a shadow or put it on a photo.
-- The orange tick is always the warning orange. It is the only orange in the logo.
-- Write the name as "Beluga" in sentences; the wordmark is lowercase.
+- Don't recolour, stretch, rotate, add a shadow or put it on a photo. Don't separate the tail from
+  the word.
+- The tail is always glacier blue (deep teal `#2a7f99` on white).
+- Write the name as "Beluga" in sentences; the logo is lowercase.
 
 ## Colour
 
@@ -38,9 +40,9 @@ are outlines, so the logo looks the same before the web fonts load.
 | Sea ink | `#0d1b26` | Background                                     |
 | Deep    | `#0a1620` | Inputs, wells                                  |
 | Hull    | `#13283a` | Panels                                         |
-| Rope    | `#24405a` | Borders, dividers, ruler                       |
+| Rope    | `#24405a` | Borders, dividers                              |
 | Glacier | `#9adbea` | Brand, links, primary buttons, "cold and safe" |
-| Hi-vis  | `#ff9f43` | Close to the limit, warnings, the limit tick   |
+| Hi-vis  | `#ff9f43` | Close to the limit, warnings                   |
 | Alarm   | `#ff6b6b` | Over the limit, rejected                       |
 | Signal  | `#46d3a0` | Done, agreed, verified                         |
 | Foam    | `#ecf3f6` | Text                                           |

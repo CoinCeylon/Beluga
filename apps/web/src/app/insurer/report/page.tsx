@@ -44,7 +44,7 @@ export default async function Report({
 
       <header className="border-b border-slate-300 pb-4">
         <div className="flex items-end gap-3">
-          <img src="/brand/beluga-wordmark-ink.svg" alt="Beluga" className="h-7 w-auto" />
+          <img src="/brand/beluga-logo-ink.svg" alt="Beluga" className="h-7 w-auto" />
           <p className="text-sm text-slate-600">cold-chain claim report</p>
         </div>
         <h1 className="mt-1 text-2xl font-semibold">

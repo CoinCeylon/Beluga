@@ -79,7 +79,7 @@ export function SignIn({
   return (
     <main className="mx-auto w-full max-w-md px-4 py-12 space-y-6">
       <header className="space-y-1">
-        <Wordmark className="h-12 mb-4" />
+        <Wordmark className="h-14 mb-4" />
         <h1 className="text-3xl">Sign in</h1>
         <p className="text-sm text-slate-400">
           Each company has its own account. You only see and sign your own steps.
