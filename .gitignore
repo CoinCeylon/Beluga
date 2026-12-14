@@ -27,7 +27,7 @@ typecheck_output.txt
 apps/web/output.txt
 apps/web/tsc_output.txt
 
-# Private notes for the team, kept out of the public repo
+# Local working copies, not tracked
 docs/USER-GUIDE.md
 ADOPTION.md
 HARDWARE-NODE.md

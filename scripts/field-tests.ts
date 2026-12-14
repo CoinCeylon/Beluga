@@ -7,7 +7,7 @@
 // BELUGA_URL (default http://localhost:3000) and CONTAINER_ID (default MSKU1234567) pick the target.
 // BELUGA_OPERATOR_TOKEN must match the app's: the tests change the demo, which only the operator may do.
 // T1 (cold survival of the case) is physical only and was cut with the Peltier case, so it is not here.
-// The tests change the sim's scenario and faults and set them back to normal afterwards. Results go to docs/tests.md by hand.
+// The tests change the sim's scenario and faults and set them back to normal afterwards.
 import { createInterface } from 'node:readline/promises';
 import {
   GENESIS_PREV,
