@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@beluga/core": "workspace:*",
-    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
     "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
     "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
     "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.1",
@@ -25,6 +25,6 @@
     "@midnight-ntwrk/midnight-js-types": "5.0.1",
     "@midnightntwrk/wallet-sdk": "2.0.1",
     "rxjs": "^7.8.2",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   }
 }
